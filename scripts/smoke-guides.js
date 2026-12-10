@@ -10,6 +10,17 @@
  *   2. every <canvas> has non-uniform pixel data (i.e. the page actually drew
  *      something, rather than throwing before its first frame).
  *
+ * A few canvases are deliberately blank until the reader clicks a control
+ * (the plane-sweep depth map on beyond, the full disparity map on stereo,
+ * the SfM cost chart on sfm). For those pages CLICK_STEPS (below) clicks
+ * the control first — located by stable id selector, falling back to a
+ * normalized button-text match — and only then asserts. Steps that paint
+ * only after repeated clicks (sfm's Step) poll the canvas check itself
+ * between clicks, up to the table's click budget. This is not an
+ * allowlist: a missing click target, or a canvas still blank after the
+ * clicks, is reported as a failure exactly like any other blank canvas,
+ * and the usual console/page-error checks still apply throughout.
+ *
  * It is a local dev script, committed and documented. It is NOT wired into CI
  * (which is Ruby-only, on a machine with no browser); wiring it in is a
  * reasonable follow-up.
@@ -167,6 +178,95 @@ function canvasReport() {
 }
 
 // ---------------------------------------------------------------------------
+// Click-to-draw steps: pages whose canvas only paints after a control is
+// clicked. Keyed by page-path suffix (rel is the _site-relative path).
+//   selector    preferred stable locator (id/class) in the page markup
+//   text        fallback locator: button accessible name (browser-normalized)
+//   canvas      canvas id that must become non-uniform afterwards
+//   maxClicks   click budget; with untilPaint, click until the canvas paints
+// ---------------------------------------------------------------------------
+const CLICK_STEPS = [
+  { suffix: 'vision/multi-view-geometry/beyond/index.html',
+    selector: '#s3-dm', text: 'Compute full depth map (argmax-Z per pixel)',
+    canvas: 's3-depthmap', maxClicks: 1 },
+  { suffix: 'vision/multi-view-geometry/stereo/index.html',
+    selector: '#s4-compute', text: 'Compute disparity map',
+    canvas: 's4-disp', maxClicks: 1 },
+  { suffix: 'vision/multi-view-geometry/sfm/index.html',
+    selector: '#s2-step', text: 'Step ▸',
+    canvas: 's2-costchart', maxClicks: 5, untilPaint: true },
+];
+
+function canvasPaintedInPage(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !canvas.width || !canvas.height) return false;
+  let ctx2d = null;
+  try { ctx2d = canvas.getContext('2d'); } catch (e) { ctx2d = null; }
+  if (!ctx2d) return false;
+  let data;
+  try { data = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data; }
+  catch (e) { return false; }
+  const w = canvas.width, h = canvas.height;
+  const stepX = Math.max(1, Math.floor(w / 40)), stepY = Math.max(1, Math.floor(h / 40));
+  const seen = new Set();
+  for (let y = 0; y < h; y += stepY) {
+    for (let x = 0; x < w; x += stepX) {
+      const i = (y * w + x) * 4;
+      seen.add(data[i] + ',' + data[i + 1] + ',' + data[i + 2] + ',' + data[i + 3]);
+      if (seen.size >= 2) return true;
+    }
+  }
+  return seen.size >= 2;
+}
+
+async function runClickSteps(page, rel, errors) {
+  for (const step of CLICK_STEPS) {
+    if (!rel.endsWith(step.suffix)) continue;
+    const label = step.selector || ('button text "' + step.text + '"');
+    let painted = typeof step.canvas === 'string'
+      ? await page.evaluate(canvasPaintedInPage, step.canvas).catch(() => false)
+      : false;
+    if (painted) continue; // already painted without a click; nothing to do
+    const budget = step.maxClicks || 1;
+    for (let click = 1; click <= budget; click++) {
+      let clicked = false;
+      // Prefer the stable id/class selector; fall back to normalized text.
+      if (step.selector) {
+        const loc = page.locator(step.selector);
+        if (await loc.count().catch(() => 0)) {
+          try { await loc.first().click({ timeout: 5000 }); clicked = true; }
+          catch (e) { errors.push('click step ' + label + ' (click ' + click + '): ' + e.message.split('\n')[0]); }
+        }
+      }
+      if (!clicked && step.text) {
+        try { await page.getByRole('button', { name: step.text, exact: false }).first().click({ timeout: 5000 }); clicked = true; }
+        catch (e) { /* fall through to the missing-target failure below */ }
+      }
+      if (!clicked) {
+        errors.push('click step target not found: ' + label + ' (page ' + rel + ')');
+        break;
+      }
+      // Poll the canvas check itself: click handler may be synchronous
+      // (beyond/stereo) or need a further Step (sfm: history must reach 2
+      // before drawCostChart paints). Budget bounds the wait either way.
+      const deadline = Date.now() + 10000;
+      painted = false;
+      while (Date.now() < deadline) {
+        painted = await page.evaluate(canvasPaintedInPage, step.canvas).catch(() => false);
+        if (painted) break;
+        await page.waitForTimeout(100);
+      }
+      if (painted) break;
+      if (!step.untilPaint) break;
+    }
+    if (!painted) {
+      errors.push('canvas #' + step.canvas + ': uniform (blank) canvas after clicking ' + label +
+        (step.untilPaint ? ' (' + budget + ' attempts)' : '') + ' on ' + rel);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main.
 // ---------------------------------------------------------------------------
 (async () => {
@@ -199,12 +299,21 @@ function canvasReport() {
     try {
       await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
       await page.waitForTimeout(600); // let the first frame + deferred KaTeX settle
+      // Click-to-draw canvases (beyond/stereo/sfm): click before asserting.
+      // A missing target or still-blank canvas lands in `errors` — a failure,
+      // never a skip. Runs before canvasReport so the report sees post-click paint.
+      await runClickSteps(page, rel, errors);
       canvases = await page.evaluate(canvasReport);
     } catch (e) {
       errors.push('navigation: ' + e.message);
     }
     // Surface canvas problems as errors, but only after the page itself loaded.
-    for (const c of canvases) if (!c.ok) errors.push('canvas #' + c.id + ': ' + c.reason);
+    // (A click-step failure already names its canvas; don't double-report it.)
+    for (const c of canvases) {
+      if (!c.ok && !errors.some((e) => e.includes('canvas #' + c.id + ':'))) {
+        errors.push('canvas #' + c.id + ': ' + c.reason);
+      }
+    }
     checked++;
     const hasCanvas = canvases.length > 0;
     if (errors.length) {
