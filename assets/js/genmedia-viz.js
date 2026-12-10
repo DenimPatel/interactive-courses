@@ -857,8 +857,13 @@
     return out;
   }
 
-  // InfoNCE / CLIP loss: -mean_i log softmax(logits[i]/tau)[i], the standard
-  // (symmetric) contrastive objective on a square similarity matrix.
+  // InfoNCE / CLIP loss: the mean of the row-direction (image->text) and
+  // column-direction (text->image) cross-entropies,
+  //   -(1/2n) sum_i log softmax(logits[i,:]/tau)[i]
+  //   -(1/2n) sum_j log softmax(logits[:,j]/tau)[j],
+  // i.e. the standard symmetric contrastive objective on a square
+  // similarity matrix: each encoder is judged on retrieval in both
+  // directions, not just one.
   function infoNCE(sim, temperature) {
     var n = sim.length;
     if (!n) return 0;
@@ -867,7 +872,17 @@
       var p = softmax(sim[i], temperature || 1);
       total += -Math.log(Math.max(p[i], 1e-12));
     }
-    return total / n;
+    var cols = [];
+    for (var j = 0; j < n; j++) {
+      var col = [];
+      for (var i2 = 0; i2 < n; i2++) col.push(sim[i2][j]);
+      cols.push(col);
+    }
+    for (var j2 = 0; j2 < n; j2++) {
+      var pc = softmax(cols[j2], temperature || 1);
+      total += -Math.log(Math.max(pc[j2], 1e-12));
+    }
+    return total / (2 * n);
   }
 
   // SigLIP loss: pairwise logistic on the similarity matrix with a learnable
