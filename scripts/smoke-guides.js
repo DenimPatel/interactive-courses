@@ -21,6 +21,19 @@
  * clicks, is reported as a failure exactly like any other blank canvas,
  * and the usual console/page-error checks still apply throughout.
  *
+ * Failure classification: a failing page is bucketed CDN/infra only when
+ * (a) its network log shows an actual failed cdn.jsdelivr.net request
+ * (requestfailed, e.g. net::ERR_NAME_NOT_RESOLVED or ERR_FAILED), (b) its
+ * errors tie to that failure — a 'Plotly is not defined' or KaTeX-undefined
+ * cascade pageerror, a jsdelivr URL, or a net::ERR_ resource error — and
+ * (c) it has no smoke-structural failure (click-step target missing, a
+ * canvas still blank after clicking, or a navigation failure): those are
+ * page bugs regardless of CDN state. A cascade with NO failed jsdelivr
+ * request stays a page bug — without the failed request it may be a real
+ * script-order bug in the page. CDN/infra failures are listed under their
+ * own heading, separate from page bugs, and both counts appear in the
+ * summary; the exit code stays 1 for CDN/infra failures by default.
+ *
  * It is a local dev script, committed and documented. It is NOT wired into CI
  * (which is Ruby-only, on a machine with no browser); wiring it in is a
  * reasonable follow-up.
@@ -38,15 +51,29 @@
  * A positional prefix narrows the set to collected paths starting with it.
  *
  * Exit status is strict — there is no skip path:
- *   0  at least one page matched and every checked page passed;
+ *   0  at least one page matched and every checked page passed — or the
+ *      only failures are CDN/infra-bucket and SMOKE_CDN_OK=1 (below);
  *   1  no page matched, Playwright could not be resolved, `_site` is
- *      missing, or any checked page failed (see also CLICK_STEPS above).
+ *      missing, any page-bug failure occurred, or any CDN/infra failure
+ *      occurred without SMOKE_CDN_OK=1 (see also CLICK_STEPS above).
  *
  * Environment:
  *   PLAYWRIGHT_BROWSERS_PATH  browser install root (default: the Playwright cache)
  *   SMOKE_CHANNEL             force a launch channel, e.g. "chrome" or "chromium"
  *   SMOKE_HEADLESS=0          run headed (defaults to headless)
  *   SMOKE_TIMEOUT_MS          per-page timeout (default 20000)
+ *   SMOKE_CDN_OK=1          downgrade CDN/infra-bucket failures from exit 1
+ *                           to report-only (the CDN/infra heading and counts
+ *                           are still printed; exit 0 only when there are no
+ *                           page-bug failures). Page bugs still exit 1.
+ *                           Default off — behaviour is unchanged.
+ *   SMOKE_BLOCK_CDN=1       TEST HOOK ONLY: route-abort every
+ *                           cdn.jsdelivr.net request via Playwright
+ *                           interception (launching with --no-proxy-server,
+ *                           which is required for interception to fire in
+ *                           proxied environments), so CDN classification can
+ *                           be proven in a blocked/offline run. Default off;
+ *                           never set for real runs.
  *
  * Requires the `playwright` (or `playwright-core`) npm package, which is not a
  * repo dependency — this is a Jekyll site with no npm build. If it cannot be
@@ -65,6 +92,10 @@ const ROOT = path.join(__dirname, '..');
 const SITE = path.join(ROOT, '_site');
 const PREFIX = (process.argv[2] || '').replace(/^\/+|\/+$/g, '');
 const TIMEOUT = parseInt(process.env.SMOKE_TIMEOUT_MS || '20000', 10);
+const CDN_OK = process.env.SMOKE_CDN_OK === '1';
+// TEST HOOK ONLY: abort cdn.jsdelivr.net via route interception so the CDN
+// classification can be proven offline. Default off; never set for real runs.
+const BLOCK_CDN = process.env.SMOKE_BLOCK_CDN === '1';
 
 // ---------------------------------------------------------------------------
 // Resolve Playwright, including from the npx cache, without installing anything.
@@ -285,6 +316,26 @@ async function runClickSteps(page, rel, errors) {
 }
 
 // ---------------------------------------------------------------------------
+// Failure classification: CDN/infra vs page bug (see header for the rule).
+// ---------------------------------------------------------------------------
+const CASCADE_RE = /Plotly is not defined|katex.*is not defined|KateX.*is not defined|Katex.*is not defined/i;
+const CDN_URL_RE = /cdn\.jsdelivr\.net/i;
+
+function classifyPage(errors, failedRequests) {
+  if (!errors.length) return 'pass'; // passing page: no classification needed
+  const failedCdn = failedRequests.filter((r) => CDN_URL_RE.test(r.url));
+  if (!failedCdn.length) return 'page'; // cascade-only without a failed jsdelivr request = page bug
+  // Smoke-structural failures are page bugs regardless of CDN state: a
+  // missing click target or a canvas blank after clicking must never be
+  // downgraded by SMOKE_CDN_OK.
+  if (errors.some((e) => e.startsWith('click step') || /^canvas #.*: uniform \(blank\) canvas after clicking/.test(e) || e.startsWith('navigation:'))) {
+    return 'page';
+  }
+  const tiedToCdn = errors.some((e) => CASCADE_RE.test(e) || CDN_URL_RE.test(e) || /net::ERR_/.test(e));
+  return tiedToCdn ? 'cdn' : 'page';
+}
+
+// ---------------------------------------------------------------------------
 // Main.
 // ---------------------------------------------------------------------------
 (async () => {
@@ -292,6 +343,10 @@ async function runClickSteps(page, rel, errors) {
   const port = server.address().port;
   const baseUrl = 'http://127.0.0.1:' + port + '/interactive-courses/';
   const launchOpts = { headless: process.env.SMOKE_HEADLESS !== '0' };
+  // TEST HOOK ONLY: interception needs a direct connection in proxied
+  // environments, where Chromium otherwise fetches via the system proxy and
+  // route aborts never fire. Only set together with SMOKE_BLOCK_CDN=1 below.
+  if (BLOCK_CDN) launchOpts.args = ['--no-proxy-server'];
   if (process.env.SMOKE_CHANNEL) launchOpts.channel = process.env.SMOKE_CHANNEL;
   else if (fs.existsSync('/Applications/Google Chrome.app')) launchOpts.channel = 'chrome';
 
@@ -306,14 +361,27 @@ async function runClickSteps(page, rel, errors) {
     } else { throw e; }
   }
 
-  let failures = 0, checked = 0;
+  let failures = 0, cdnFailures = 0, checked = 0;
+  const cdnPages = [];  // CDN/infra-bucket rel paths
+  const pageBugPages = []; // page-bucket rel paths
   for (const rel of pages) {
     const url = baseUrl + rel;
     const context = await browser.newContext();
     const page = await context.newPage();
     const errors = [];
+    const failedRequests = [];
     page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
     page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
+    page.on('requestfailed', (req) => {
+      const failure = req.failure();
+      failedRequests.push({ url: req.url(), errorText: failure ? failure.errorText : '' });
+    });
+    // TEST HOOK ONLY (SMOKE_BLOCK_CDN=1): abort jsDelivr so classification is
+    // provable offline. Route interception aborts also surface as
+    // requestfailed (net::ERR_FAILED), which is exactly the CDN signal.
+    if (BLOCK_CDN) {
+      await page.route(/cdn\.jsdelivr\.net/, (route) => route.abort('failed'));
+    }
     let canvases = [];
     try {
       await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
@@ -336,9 +404,26 @@ async function runClickSteps(page, rel, errors) {
     checked++;
     const hasCanvas = canvases.length > 0;
     if (errors.length) {
-      failures++;
-      console.error('  FAIL ' + rel + (hasCanvas ? '' : ' (no canvas found)'));
-      for (const e of errors) console.error('        ' + e);
+      // Classify BEFORE printing: CDN/infra pages get their own heading and
+      // section, so a DNS flake never masquerades as page breakage.
+      const bucket = classifyPage(errors, failedRequests);
+      if (bucket === 'cdn') {
+        cdnFailures++;
+        cdnPages.push(rel);
+        console.error('  FAIL-CDN ' + rel + (hasCanvas ? '' : ' (no canvas found)'));
+        for (const e of errors) console.error('        ' + e);
+        for (const r of failedRequests) {
+          if (CDN_URL_RE.test(r.url)) console.error('        requestfailed ' + r.errorText + ' ' + r.url);
+        }
+      } else {
+        failures++;
+        pageBugPages.push(rel);
+        console.error('  FAIL ' + rel + (hasCanvas ? '' : ' (no canvas found)'));
+        for (const e of errors) console.error('        ' + e);
+        for (const r of failedRequests) {
+          if (CDN_URL_RE.test(r.url)) console.error('        requestfailed ' + r.errorText + ' ' + r.url);
+        }
+      }
     } else {
       console.log('  ok   ' + rel + '  (' + canvases.length + ' canvas' + (canvases.length === 1 ? '' : 'es') + ')');
     }
@@ -348,7 +433,21 @@ async function runClickSteps(page, rel, errors) {
   await browser.close();
   server.close();
   console.log('');
-  if (failures) { console.error('smoke-guides: ' + failures + ' of ' + checked + ' page(s) FAILED'); process.exit(1); }
+  if (cdnPages.length) {
+    console.error('CDN/infra failures (' + cdnPages.length + '):');
+    for (const rel of cdnPages) console.error('  ' + rel);
+    console.error('  (root cause: cdn.jsdelivr.net load failure — see requestfailed lines above)');
+  }
+  if (pageBugPages.length) {
+    console.error('Page-bug failures (' + pageBugPages.length + '):');
+    for (const rel of pageBugPages) console.error('  ' + rel);
+  }
+  if (failures) { console.error('smoke-guides: ' + failures + ' page-bug, ' + cdnFailures + ' CDN/infra of ' + checked + ' page(s) FAILED'); process.exit(1); }
+  if (cdnFailures && !CDN_OK) { console.error('smoke-guides: 0 page-bug, ' + cdnFailures + ' CDN/infra of ' + checked + ' page(s) FAILED (set SMOKE_CDN_OK=1 to downgrade CDN-only failures to report-only)'); process.exit(1); }
+  if (cdnFailures && CDN_OK) {
+    console.log('smoke-guides: all ' + checked + ' page(s) passed with ' + cdnFailures + ' CDN/infra-only failure(s) downgraded (SMOKE_CDN_OK=1)');
+    process.exit(0);
+  }
   console.log('smoke-guides: all ' + checked + ' page(s) passed');
 })().catch((e) => { console.error('smoke-guides: fatal: ' + (e && e.stack || e)); process.exit(1); });
 
