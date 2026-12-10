@@ -40,6 +40,9 @@ already existed before your change, fails only on new/changed files):
 ruby scripts/lint-content.rb
 ```
 
+Run every local check in one go with `bash scripts/check-all.sh` (add `--smoke [prefix]`
+to also run the rendered-page smoke test below).
+
 The rendered-page smoke test loads every built guide in a real browser and fails on
 console errors and blank canvases. It is a local dev aid, not part of CI:
 
