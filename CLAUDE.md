@@ -9,12 +9,15 @@ It holds every hand-written interactive guide: 16 series, 267 parts, across thre
 (`ai`, `vision`, `math`).
 
 It is a self-contained site: it holds every hand-written interactive guide and
-nothing else, and it links to nothing outside itself. The AI record pages, the
-field notes and the blog live in `DenimPatel/AI` and are not reachable from
-here. The two repos shared chrome (`_includes/site-nav.html`,
-`_includes/guide-footer.html`, `assets/css/styles.css`, `assets/favicon.svg`)
-rather than sharing a submodule; that duplication is historical and is being
-retired, so do not add to it.
+nothing else, and it contains no links to the companion `DenimPatel/AI` site or
+repository (the enforced scope — see "URLs, `baseurl` and cross-repo links").
+Links to other people's work (papers, docs, CDNs) are normal and plentiful.
+The AI record pages, the field notes and the blog live in `DenimPatel/AI` and
+are not reachable from here. The two repos shared chrome
+(`_includes/site-nav.html`, `_includes/guide-footer.html`,
+`assets/css/styles.css`, `assets/favicon.svg`) rather than sharing a
+submodule; that duplication is historical and is being retired, so do not add
+to it.
 
 There is no JavaScript framework, no npm, and no build step beyond Jekyll. CI
 (`.github/workflows/ci.yml`) runs a build, an internal link check and a content linter;
@@ -81,14 +84,18 @@ whether the thing you want to change is generated:
 | File | Owns |
 |---|---|
 | `_data/sections.yml` | The three guide subjects (`ai`, `vision`, `math`) and, per subject, the ordered list of series ids. Drives the nav, the homepage doors and the section hubs. |
-| `_data/series/*.yml` | Each guide's ordered part list: `num`, `title`, `short`, `permalink`, the `legacy` URL each part redirects from, `blurb`, and an optional `acts:` grouping. Also `appendix:` (glossary-style reference pages) and `hub:`. |
+| `_data/series/*.yml` | Each guide's ordered part list: `num`, `title`, `short`, `permalink`, the optional `legacy` URL a part redirects from (only where one is declared — 35 of the 281 part+appendix entries carry one), `blurb`, and an optional `acts:` grouping. Also `appendix:` (glossary-style reference pages) and `hub:`. |
 
 **Part numbers live only in `_data/series/*.yml`.** Do not restate them in a page's
-`description` or `title`; five descriptions previously carried numbers that contradicted
-the nav. `scripts/lint-content.rb` checks both for new/changed pages.
+`description`; five descriptions previously carried numbers that contradicted the nav.
+`scripts/lint-content.rb` checks both the description rule and that a title's "Part N"
+(where present) matches the YAML `num` for that permalink — the enforced rule is
+"must match", not "must be absent": 165 titles carry a correct "Part N". `multi_view_geometry`
+is 0-based (`num: 0`–`19`) while every other series is 1-based; this dialect is
+documented, not renumbered, and the lint rule above is what keeps titles honest either way.
 
 To add a part to a guide: add the entry to the series YAML *and* create the page. The nav,
-the prev/next block, the hub card grid, the section hub and the homepage all follow
+the next-part block, the hub card grid, the section hub and the homepage all follow
 automatically. Then tell the companion repo to re-sync (see below).
 
 ### After changing a guide, sync the companion repo
@@ -107,10 +114,10 @@ from its side.
 
 ### Page shapes
 
-1. **Standalone interactive guides** (`ai/llm-training/*/index.html`,
-   `vision/{multi-view-geometry,nonlinear-optimization}/*/index.html`,
-   `vision/lie-theory/*/index.html`,
-   `math/{linear-algebra,calculus,calculus-in-motion,probability,probability-in-action,statistics}/*/index.html`).
+1. **Standalone interactive guides** — every part page under the sixteen series, e.g.
+   `ai/{llm-training,llm-serving,building-with-llms,agents-in-action,generative-media,multimodal}/*/index.html`,
+   `vision/{multi-view-geometry,nonlinear-optimization,lie-theory,guide-kit-demo}/*/index.html`,
+   and `math/{linear-algebra,calculus,calculus-in-motion,probability,probability-in-action,statistics}/*/index.html`.
    These have **no `layout:`** — each is a complete `<!DOCTYPE html>` document with its own
    `<head>` and its own page-specific `<style>` block. They pull in shared chrome explicitly:
    ```liquid
@@ -122,9 +129,11 @@ from its side.
    Because they bypass `_layouts/default.html`, anything added to that layout will **not**
    appear on them. Changes to global chrome usually need to touch `_includes/site-nav.html`
    (shared) rather than the layout.
-2. **Series hubs** (`<series>/index.md`, `layout: series-hub`) and **section hubs**
-   (`ai/index.md`, `vision/index.md`, `math/index.md`, `layout: section-hub`). Normal
-   Jekyll; both read `_data/series/*.yml` and `_data/sections.yml`.
+2. **Series hubs** and **section hubs**. Most series hubs are `<series>/index.md` with
+   `layout: series-hub`; the two LLM hubs (`ai/llm-training/index.html`,
+   `ai/llm-serving/index.html`) are hand-built standalone documents instead. Section hubs
+   (`ai/index.md`, `vision/index.md`, `math/index.md`, `layout: section-hub`) are normal
+   Jekyll. Both read `_data/series/*.yml` and `_data/sections.yml`.
 
 ### `{% raw %}` blocks in the guides
 
@@ -144,17 +153,20 @@ through `relative_url`; a bare `href="/foo/"` will 404 in production. Runtime JS
 its URLs from Liquid too — the guides do this by emitting
 `var VOCAB_URL = "{{ '/assets/data/…' | relative_url }}";`.
 
-**Never link off this site.** A guide is either read or left; there is no fourth
-destination. The site is closed over this repo — the nav, the footer, the
-homepage and every guide body link only to `{{ relative_url }}` paths or to a
-part of this project. `scripts/check-no-external-links.js` fails the build if a
-`https://denimpatel.github.io/AI/` URL or a `github.com/DenimPatel/AI` URL
-reappears anywhere. If a guide needs a piece of writing that used to live in the
+**Never link to `DenimPatel/AI`.** A guide is either read or left; there is no fourth
+destination to the companion site. The enforced rule is narrow: no `https://denimpatel.github.io/AI/`
+URL and no `github.com/DenimPatel/AI` URL anywhere in the source. Links to other people's
+work — papers, vendor docs, CDNs — are expected (915 external `href`s in the guide HTML)
+and are not flagged; the nav, footer and homepage additionally link only internally.
+`scripts/check-no-external-links.js` scans the source for those two forbidden prefixes
+and exits non-zero on a hit; it runs in CI via `scripts/check-all.sh`, not as part of the
+Jekyll build itself. If a guide needs a piece of writing that used to live in the
 other repo, either link to the equivalent part here or write the sentence to
 stand on its own — do not reach across.
 
-**Never break a URL.** Guide parts keep their pre-Jekyll `legacy` URL in `redirect_from:`,
-and `jekyll-redirect-from` emits a stub there. If you move a part, add its old permalink to
+**Never break a URL.** Where a part declares a pre-Jekyll `legacy` URL (35 of the 281
+part+appendix entries do; most parts have none), keep it in `redirect_from:`, and
+`jekyll-redirect-from` emits a stub there. If you move a part, add its old permalink to
 `redirect_from`. The old `/AI/...` guide URLs are covered by generated stubs in the AI repo
 (see the sync step above) — don't try to redirect across repos from here.
 
@@ -173,8 +185,9 @@ is: **generic primitives go in the kit, domain-shaped code goes in the series fi
 - `guide-core.js` (`window.Guide`) — canvas setup, bar/line/stacked-bar/heatmap/column
   charts, an animation loop, slider binding, formatting, hit-testing, `Guide.niceTicks`,
   `Guide.fmtPct`, `Guide.gaussianFrom`, `Guide.lerpColor`, `Guide.seededRandom`.
-- `guide-math.js` (`window.GuideMath`) — the vector/matrix math the vision guides re-derive
-  per page.
+- `guide-math.js` (`window.GuideMath`) — the vector/matrix math primitives, loaded by 66
+  `math/` pages (linear algebra, probability, probability-in-action, calculus) and by the
+  `vision/guide-kit-demo` page; the substantive vision guides do not load it.
 - `guide-plot3d.js` — the Plotly cube scene.
 - `guide-quiz.js` (`window.GuideQuiz`) — the "check your understanding" section every
   `/math/` part ends with. Two question kinds (`choice`, `numeric`); each page authors its
@@ -185,7 +198,7 @@ is: **generic primitives go in the kit, domain-shaped code goes in the series fi
 **This is additive only.** The 26 multi-view-geometry and nonlinear-optimization pages keep
 their own inline `<style>` blocks and per-page scripts exactly as they are — don't migrate
 them to the guide kit opportunistically. Likewise `llm-guide.css`/`llm-guide.js` stay as
-they are; the 16 LLM-training pages keep using `window.LLMG`, not
+they are; the 15 LLM-training pages keep using `window.LLMG`, not
 `window.Guide`/`window.GuideMath`. The one exception is the quiz: every LLM-training part also
 links `guide.css` and loads `guide-quiz.js` so it can end with the shared "check your
 understanding" section (its section carries both `llmt-step` and `g-step`, because
@@ -197,8 +210,8 @@ Per-series domain layers sit on top, following the same split:
 
 - `assets/js/linalg-viz.js` (`window.LinAlg`) — an N-dimensional matrix library (LU, QR,
   SVD, pseudoinverse, eigen) and a reusable 2D cartesian `plane` widget. It is loaded by the
-  statistics pages too (for `LinAlg.mat.*` and `LinAlg.plane`), so treat its public surface
-  as stable. `LinAlg.mat.svd` is one-sided Jacobi, not `eig(AᵀA)`, because that squares the
+  linear-algebra pages (22 of 23 files there) and by one statistics page
+  (`math/statistics/multivariate-gaussian/`), so treat its public surface as stable. `LinAlg.mat.svd` is one-sided Jacobi, not `eig(AᵀA)`, because that squares the
   condition number and Part 19 of the linear-algebra guide deliberately constructs
   near-singular matrices.
 - `assets/js/prob-viz.js` (`window.Prob`) — seeded RNG and the standard
@@ -215,8 +228,8 @@ Per-series domain layers sit on top, following the same split:
   recursive filters, ML/causal metrics, and `Stats.plot(canvas, opts)` with the same
   `px/py/wx/wy` and `handles(specsOrFn, onChange)` contract as `LinAlg.plane`.
 - `assets/js/genmedia-viz.js` (`window.GenMedia`, shared by both media volumes),
-  `assets/js/diffusion-viz.js` (`window.Diffusion`, volume I) and
-  `assets/js/multimodal-viz.js` (`window.Multimodal`, volume II) — seeded MLP with
+  `assets/js/diffusion-viz.js` (`window.Diffusion`, generative media plus four multimodal
+  pages) and `assets/js/multimodal-viz.js` (`window.Multimodal`, volume II) — seeded MLP with
   hand-written backprop, `GenMedia.dsp` (FFT/STFT/mel/RVQ), `GenMedia.attn`, the diffusion
   schedules/solvers/flow matching/guidance, and the ViT/CLIP/retrieval helpers.
 - `assets/js/serving-sim.js`, `assets/js/llm-app-sim.js`, `assets/js/calc-viz.js` — the LLM
@@ -256,9 +269,12 @@ The rest of the layer, in the order it must be linked:
 | `assets/css/lie-guide.css` | the LIE series. |
 | `assets/css/chrome.css` | nav, settings dialog, mobile drawer. Last, so it beats `styles.css`. |
 
-`node scripts/check-stylesheet-order.js` enforces that order (`--fix` repairs it), because
-the two ends are load-bearing: tokens first or nothing can override them, chrome last or the
-nav has to fight `styles.css` with `!important`.
+`node scripts/check-stylesheet-order.js` enforces that order for heads that link the
+sheets directly (`--fix` repairs those). Heads composed from includes
+(`guide-head.html`, `llm-head.html`) are not yet covered by the checker — the composed-head
+expansion is tracked in #9 with page fixes in #77–#80 — because the two ends are
+load-bearing: tokens first or nothing can override them, chrome last or the nav has to
+fight `styles.css` with `!important`.
 
 ### Light and dark
 
@@ -283,9 +299,11 @@ theme.
 
 ### Checks
 
-`scripts/` holds the numerics tests (`check-*-viz.js`, `check-llm-app-sim.js`), which assert
-on the *text* of the drawing code and so are sensitive to how it is edited. The theme layer
-added three more, all of which run against the built site:
+`scripts/` holds the numerics tests (`check-*-viz.js`, `check-llm-app-sim.js`), which load
+the domain layer into a Node sandbox and execute it, asserting on the computed values (not
+on the source text). Of the theme-layer checks, only `check-inline-scripts.js` runs against
+the built site (`_site`); `check-stylesheet-order.js` and `inject-skip-target.js` read the
+source pages:
 
 - `check-inline-scripts.js` — compiles every inline `<script>` the way a browser does. A
   top-level `return` is legal in CJS and fatal in a browser, so a boot script missing its
@@ -295,8 +313,11 @@ added three more, all of which run against the built site:
   skip link's target. A page without it gets a skip link that moves focus nowhere.
 
 The JSON files under `assets/data/` are fetched at runtime by the LLM and multimodal guides.
-There are no local images — all raster images are hotlinked to
-`roboticswithdenim.wordpress.com` and will disappear if that blog goes down.
+There are no raster images in the source at all: zero `<img>` elements, no PNG/JPEG/GIF/WebP
+assets, and consequently nothing hotlinked (the former WordPress-host sentence is retired —
+measured 0). Every figure is drawn in the browser: `<canvas>` on 266 guide pages, inline
+SVG on a few, plus the favicon SVG. If you need a raster figure, that is a new decision, not
+an existing pattern.
 
 The multi-view-geometry and nonlinear-optimization pages each carry a large inline
 `<style>` block. These look duplicated but are not: pages deliberately override shared
