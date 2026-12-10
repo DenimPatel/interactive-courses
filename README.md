@@ -1,5 +1,10 @@
 # Interactive Courses
 
+[![CI](https://github.com/DenimPatel/interactive-courses/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DenimPatel/interactive-courses/actions/workflows/ci.yml?query=branch%3Amain)
+[![GitHub Pages](https://github.com/DenimPatel/interactive-courses/actions/workflows/pages.yml/badge.svg)](https://denimpatel.github.io/interactive-courses/)
+
+[![Home page of Interactive Courses — “Interactive guides, built from scratch”, with AI, Vision & Geometry and Math guide cards below](.github/readme/home.png)](https://denimpatel.github.io/interactive-courses/)
+
 A Jekyll site published by GitHub Pages at
 https://denimpatel.github.io/interactive-courses/. It holds every hand-written
 interactive guide. The per-series part counts below are lint-checked against
