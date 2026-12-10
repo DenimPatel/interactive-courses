@@ -18,9 +18,9 @@
  *     Guide.dragHandles, the same px/py/wx/wy world<->pixel mapping and the same
  *     handles(specsOrFn, onChange) contract (world coordinates in and out).
  *
- * House rule: no Math.random() anywhere. Every sampler takes an `rng` first
- * argument, made with Stats.rng(seed). (GuideMath.gaussianNoise uses
- * Math.random() and is therefore deliberately not used here.)
+ * House rule: no unseeded randomness anywhere. Every sampler takes an `rng`
+ * first argument, made with Stats.rng(seed). (GuideMath.gaussianNoise is
+ * seeded-by-default since #10 and is not used here either.)
  *
  * Exposes window.Stats. Depends on window.Guide for colors()/setupCanvas()/
  * dragHandles()/niceTicks() at call time. Does not depend on LinAlg; the few

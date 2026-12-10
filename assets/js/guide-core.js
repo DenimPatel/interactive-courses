@@ -503,8 +503,8 @@
     return (x * 100).toFixed(digits) + '%';
   }
 
-  // One standard normal drawn from a *seeded* stream (Box–Muller). The seeded
-  // counterpart to GuideMath.gaussianNoise, which calls Math.random().
+  // One standard normal drawn from a *seeded* stream (Box–Muller) — the same
+  // construction as GuideMath.gaussianNoise, seeded by default since #10.
   function gaussianFrom(rng) {
     var u = Math.max(rng(), 1e-9), v = rng();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);

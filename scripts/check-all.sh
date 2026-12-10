@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Single entry point for every local check (issue #8).
+#
+# Usage:
+#   bash scripts/check-all.sh                      # all core checks
+#   bash scripts/check-all.sh --smoke [prefix...]  # core checks + browser smoke test
+#
+#   --smoke              also run scripts/smoke-guides.js (real browser, slow:
+#                        ~400s unscoped). With no prefix it smokes every built
+#                        page; each prefix scopes it like
+#                        `node scripts/smoke-guides.js <prefix>`.
+#   -h, --help           print this header and exit
+#
+# Runs, in order: lint-content, the four numerics checks
+# (check-stats-viz, check-genmedia-viz, check-llm-app-sim, check-lie-viz),
+# a Jekyll build only if _site is absent or stale (any Jekyll input newer
+# than _site/index.html), check-inline-scripts against _site,
+# check-stylesheet-order, check-no-external-links, check-no-math-random,
+# check-quiz-correct, inject-skip-target --check, inject-theme-head
+# --check, and — only behind --smoke — smoke-guides. No check is skipped,
+# every constituent runs exactly as documented in CLAUDE.md/README.md.
+#
+# All checks run even after a failure, each printing its own PASS/FAIL
+# line with timing, followed by a summary table. Exits 1 if any constituent
+# exited non-zero, 0 only if every check passed (2 on usage error).
+
+set -uo pipefail
+
+usage() {
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+SMOKE=0
+SMOKE_PREFIXES=()
+for arg in "$@"; do
+  if [ "$SMOKE" -eq 1 ]; then
+    SMOKE_PREFIXES+=("$arg")
+  elif [ "$arg" = "--smoke" ]; then
+    SMOKE=1
+  elif [ "$arg" = "-h" ] || [ "$arg" = "--help" ]; then
+    usage
+    exit 0
+  else
+    echo "check-all: unknown argument: $arg (only --smoke [prefix...] is supported)" >&2
+    usage >&2
+    exit 2
+  fi
+done
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 2
+
+# Ruby defaults to US-ASCII in some environments and the Jekyll build dies
+# on the site's em-dashes without a UTF-8 locale (see CLAUDE.md).
+case "${LANG:-}" in *UTF-8*|*utf8*|*UTF8*) ;; *) export LANG=C.UTF-8 ;; esac
+case "${LC_ALL:-}" in *UTF-8*|*utf8*|*UTF8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
+
+FAILED=0
+declare -a NAMES=() STATUSES=() DURATIONS=()
+
+run_check() {
+  local name="$1"
+  shift
+  echo
+  echo "==> $name"
+  printf '    %s\n' "$*"
+  local start end rc dur status
+  start="$(date +%s.%N)"
+  "$@"
+  rc=$?
+  end="$(date +%s.%N)"
+  dur="$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.1fs", e - s}')"
+  if [ "$rc" -eq 0 ]; then
+    status="PASS"
+  else
+    status="FAIL (exit $rc)"
+    FAILED=1
+  fi
+  NAMES+=("$name")
+  STATUSES+=("$status")
+  DURATIONS+=("$dur")
+  echo "--- $status: $name ($dur)"
+}
+
+# --- core checks, in the order prescribed by issue #8 -----------------------
+
+run_check "lint-content" ruby scripts/lint-content.rb
+
+run_check "check-stats-viz (numerics)" node scripts/check-stats-viz.js
+run_check "check-genmedia-viz (numerics)" node scripts/check-genmedia-viz.js
+run_check "check-llm-app-sim (numerics)" node scripts/check-llm-app-sim.js
+run_check "check-lie-viz (numerics)" node scripts/check-lie-viz.js
+
+# check-inline-scripts runs against the built site. Build first only when
+# _site is absent or stale: a Jekyll input (content, _data, includes,
+# layouts, assets, templates, config, Gemfile) newer than _site/index.html.
+# README.md/CLAUDE.md are excluded from the build (see _config.yml) and
+# scripts/ is not a Jekyll input, so neither counts as staleness.
+if [ ! -f _site/index.html ]; then
+  echo
+  echo "==> _site is absent; building first"
+  run_check "jekyll build --safe --trace" bundle exec jekyll build --safe --trace
+elif [ -n "$(find ai vision math _data _includes _layouts assets _templates _config.yml Gemfile index.md 404.html -type f -newer _site/index.html 2>/dev/null | head -n 1)" ]; then
+  echo
+  echo "==> _site is stale (a Jekyll input is newer than _site/index.html); building first"
+  run_check "jekyll build --safe --trace" bundle exec jekyll build --safe --trace
+else
+  echo
+  echo "==> _site is up to date; not rebuilding"
+fi
+
+run_check "check-inline-scripts" node scripts/check-inline-scripts.js _site
+run_check "check-stylesheet-order" node scripts/check-stylesheet-order.js
+run_check "check-no-external-links" node scripts/check-no-external-links.js
+run_check "check-no-math-random" node scripts/check-no-math-random.js
+run_check "check-quiz-correct" node scripts/check-quiz-correct.js
+run_check "inject-skip-target --check" node scripts/inject-skip-target.js --check
+run_check "inject-theme-head --check" node scripts/inject-theme-head.js --check
+
+# --- optional browser smoke test, only behind --smoke ------------------------
+
+if [ "$SMOKE" -eq 1 ]; then
+  if [ "${#SMOKE_PREFIXES[@]}" -eq 0 ]; then
+    run_check "smoke-guides" node scripts/smoke-guides.js
+  else
+    for prefix in "${SMOKE_PREFIXES[@]}"; do
+      run_check "smoke-guides $prefix" node scripts/smoke-guides.js "$prefix"
+    done
+  fi
+fi
+
+# --- summary -----------------------------------------------------------------
+
+echo
+echo "================ SUMMARY ================"
+for i in "${!NAMES[@]}"; do
+  printf '%-8s %-42s %s\n' "${STATUSES[$i]}" "${NAMES[$i]}" "${DURATIONS[$i]}"
+done
+
+if [ "$FAILED" -ne 0 ]; then
+  echo "RESULT: FAIL — at least one check failed (see above)"
+  exit 1
+fi
+echo "RESULT: PASS — all checks passed"
+exit 0

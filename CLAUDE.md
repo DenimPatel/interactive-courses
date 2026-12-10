@@ -32,6 +32,12 @@ built page in a real browser.
 ```bash
 export LANG=C.UTF-8 LC_ALL=C.UTF-8    # see "UTF-8" below — the build fails without this
 
+# Toolchain pins: .ruby-version = Ruby 3.1 (matching CI/Pages) and .nvmrc = Node 18.
+# Install the pinned versions (nvm use; rbenv install / mise install ruby@3.1) before
+# bundle install — see README "Building it", including the Gemfile csv-shim note.
+
+bash scripts/check-all.sh              # every core check below in one go (add --smoke [prefix] for the browser smoke test)
+
 bundle install                         # first time only; installs the github-pages gem set
 bundle exec jekyll build --safe --trace
 bundle exec jekyll serve               # local preview at http://localhost:4000/interactive-courses/
