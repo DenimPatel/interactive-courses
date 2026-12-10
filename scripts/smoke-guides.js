@@ -26,9 +26,21 @@
  * reasonable follow-up.
  *
  * Usage:
- *   node scripts/smoke-guides.js                 # every guide page under _site
+ *   node scripts/smoke-guides.js                 # every collected page (below)
  *   node scripts/smoke-guides.js math/statistics  # only pages under this prefix
  *   node scripts/smoke-guides.js math/statistics/inference-loop
+ *
+ * Page set: every `index.html` under `_site/ai/`, `_site/vision/` and
+ * `_site/math/`, plus the root `_site/index.html` — the standalone guide
+ * pages and the section/series hub pages Jekyll writes as `index.html`
+ * (hubs carry no canvases and pass on the error checks alone). Other
+ * `_site` files (redirect stubs, assets, `404.html`) are not collected.
+ * A positional prefix narrows the set to collected paths starting with it.
+ *
+ * Exit status is strict — there is no skip path:
+ *   0  at least one page matched and every checked page passed;
+ *   1  no page matched, Playwright could not be resolved, `_site` is
+ *      missing, or any checked page failed (see also CLICK_STEPS above).
  *
  * Environment:
  *   PLAYWRIGHT_BROWSERS_PATH  browser install root (default: the Playwright cache)
@@ -38,7 +50,10 @@
  *
  * Requires the `playwright` (or `playwright-core`) npm package, which is not a
  * repo dependency — this is a Jekyll site with no npm build. If it cannot be
- * found the script prints instructions and exits 0 (a skip, not a failure). */
+ * found (locally or in the npx cache) the script prints instructions and
+ * exits 1: a missing browser is a failure, never a silent green. The
+ * script serves `_site` on an ephemeral port (`listen(0)`), so scoped
+ * runs can execute in parallel without colliding. */
 'use strict';
 
 const fs = require('fs');
@@ -77,10 +92,10 @@ function resolvePlaywright() {
 
 const pw = resolvePlaywright();
 if (!pw) {
-  console.log('smoke-guides: playwright not found — skipping.');
-  console.log('  Install it with:  npm i -g playwright   (or run via npx playwright)');
-  console.log('  This script is a local dev aid; CI does not run it.');
-  process.exit(0);
+  console.error('smoke-guides: playwright not found — cannot run smoke test (exiting 1, not skipping).');
+  console.error('  Install it with:  npm i -g playwright   (or run via npx playwright)');
+  console.error('  This script is a local dev aid; CI does not run it.');
+  process.exit(1);
 }
 const { chromium } = pw.mod;
 
@@ -107,8 +122,10 @@ const pages = findPages(SITE)
   .filter((rel) => !PREFIX || rel.startsWith(PREFIX));
 // Only the standalone guide documents carry canvases; skip the markdown hub pages.
 if (!pages.length) {
-  console.log('smoke-guides: no built pages matched "' + (PREFIX || '*') + '" under _site.');
-  process.exit(0);
+  console.error('smoke-guides: no built pages matched "' + (PREFIX || '*') +
+    '" under _site (collected set: index.html under ai/, vision/, math/ plus root index.html).' +
+    (PREFIX ? ' Check the prefix for a typo.' : ' Build the site first.'));
+  process.exit(1);
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +140,7 @@ function contentType(p) {
   if (p.endsWith('.woff2')) return 'font/woff2';
   return 'text/html; charset=utf-8';
 }
-function serve(port) {
+function serve() {
   const server = http.createServer((req, res) => {
     let url = decodeURIComponent(req.url.split('?')[0]);
     if (url === '/' || url === '/interactive-courses' || url === '/interactive-courses/') url = '/index.html';
@@ -135,7 +152,8 @@ function serve(port) {
     res.writeHead(200, { 'Content-Type': contentType(file) });
     res.end(fs.readFileSync(file));
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  // Ephemeral port (0): parallel scoped runs never collide on a fixed port.
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
 // ---------------------------------------------------------------------------
@@ -270,8 +288,9 @@ async function runClickSteps(page, rel, errors) {
 // Main.
 // ---------------------------------------------------------------------------
 (async () => {
-  const PORT = 8713;
-  const server = await serve(PORT);
+  const server = await serve();
+  const port = server.address().port;
+  const baseUrl = 'http://127.0.0.1:' + port + '/interactive-courses/';
   const launchOpts = { headless: process.env.SMOKE_HEADLESS !== '0' };
   if (process.env.SMOKE_CHANNEL) launchOpts.channel = process.env.SMOKE_CHANNEL;
   else if (fs.existsSync('/Applications/Google Chrome.app')) launchOpts.channel = 'chrome';
@@ -289,7 +308,7 @@ async function runClickSteps(page, rel, errors) {
 
   let failures = 0, checked = 0;
   for (const rel of pages) {
-    const url = 'http://127.0.0.1:' + PORT + '/interactive-courses/' + rel;
+    const url = baseUrl + rel;
     const context = await browser.newContext();
     const page = await context.newPage();
     const errors = [];
