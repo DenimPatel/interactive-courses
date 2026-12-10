@@ -108,9 +108,27 @@
     return { values: values, vectors: V };
   }
 
-  // Box-Muller Gaussian noise generator.
-  function gaussianNoise(std) {
-    var u = Math.max(Math.random(), 1e-9), v = Math.random();
+  // Box-Muller Gaussian noise generator. Deterministic by default (#10):
+  // the no-RNG form draws from a module-level seeded PRNG initialised from
+  // the named fixed seed below, so two fresh loads produce the same
+  // sequence and a reload is stable — no dependence on guide-core being
+  // loaded first. Pass an RNG function as the optional second argument to
+  // draw from your own seeded stream instead (the same seed then
+  // reproduces the same output). A lone function argument is taken as the
+  // RNG with std = 1. Never draws from the unseeded global: stochastic
+  // demos must be reproducible.
+  var GAUSSIAN_NOISE_DEFAULT_SEED = 0x2545F491;
+  var defaultRngState = GAUSSIAN_NOISE_DEFAULT_SEED >>> 0;
+  function defaultRng() {
+    // Same LCG constants as Guide.seededRandom in guide-core.js.
+    defaultRngState = (defaultRngState * 1664525 + 1013904223) >>> 0;
+    return defaultRngState / 4294967296;
+  }
+  function gaussianNoise(std, rng) {
+    if (typeof std === "function") { rng = std; std = 1; }
+    if (std == null) std = 1;
+    var rand = typeof rng === "function" ? rng : defaultRng;
+    var u = Math.max(rand(), 1e-9), v = rand();
     return std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
 
