@@ -8,10 +8,10 @@
 #   2. No part number is restated in a page's description.
 #   3. A title's "Part N" matches the series YAML `num` for that page's permalink.
 #   4. Every "<N>-part" string in the repo equals the real part count of the series it names.
-#   5. Every series-YAML permalink resolves to an existing page, and vice versa.
+#   5. Every series-YAML permalink (parts and appendix entries) resolves to an existing page, and vice versa.
 #   6. No bare href="/..." outside a `relative_url` filter.
 #   7. No literal `{{` / `{%` surviving inside a `{% raw %}...{% endraw %}` region.
-#   8. Every series YAML `legacy` permalink appears in some page's `redirect_from`.
+#   8. Every series YAML `legacy` permalink (parts and appendix entries) appears in some page's `redirect_from`.
 #
 # This is warn-only for files that already existed on origin/main — the goal is to stop
 # NEW problems, not to force a mass cleanup of the existing 250k-word site in one pass.
@@ -152,11 +152,26 @@ end
 # ---------------------------------------------------------------------------
 
 SERIES = {}
+SERIES_APPENDIX = {}
 Dir.glob('_data/series/*.yml').each do |f|
   id = File.basename(f, '.yml')
   doc = safe_load_yaml(File.read(f, encoding: 'UTF-8'))
   # Each series file is a Hash with a `parts:` list (num/title/permalink/legacy/blurb).
   SERIES[id] = doc.is_a?(Hash) ? (doc['parts'] || []) : (doc || [])
+  # Appendix entries (permalink/legacy/blurb, no `num`) share the redirect
+  # contract with parts but are not parts: checks 2/3/4 and the part count
+  # must keep seeing parts only, so they live in a parallel map that only
+  # checks 5 and 8 iterate (alongside parts).
+  SERIES_APPENDIX[id] = doc.is_a?(Hash) ? (doc['appendix'] || []) : []
+end
+
+# Parts + appendix entries for a series. Checks 5 and 8 police the redirect
+# contract (permalink resolves, legacy appears in redirect_from) for both;
+# checks 2/3/4 keep using SERIES (parts only) so appendix entries never
+# inflate the part count or demand a `num`.
+def series_entries_with_appendix(series_id, parts)
+  appendix = SERIES_APPENDIX[series_id]
+  appendix.is_a?(Array) ? (Array(parts) + appendix) : Array(parts)
 end
 
 # path -> permalink for every page (front-matter or otherwise)
@@ -259,12 +274,11 @@ Find.find('.') do |path|
 end
 
 # ---------------------------------------------------------------------------
-# 5. Series permalinks <-> pages
+# 5. Series permalinks <-> pages (parts and appendix entries)
 # ---------------------------------------------------------------------------
 
 SERIES.each do |series_id, parts|
-  next unless parts.is_a?(Array)
-  parts.each do |part|
+  series_entries_with_appendix(series_id, parts).each do |part|
     next unless part.is_a?(Hash)
     permalink = part['permalink'] || part['url']
     next unless permalink
@@ -315,7 +329,7 @@ PAGES.each do |pg|
 end
 
 # ---------------------------------------------------------------------------
-# 8. Every series YAML `legacy` permalink appears in some page's redirect_from
+# 8. Every series YAML `legacy` permalink (parts and appendix entries) appears in some page's redirect_from
 # ---------------------------------------------------------------------------
 
 ALL_REDIRECTS = Set.new
@@ -328,8 +342,7 @@ PAGES.each do |pg|
 end
 
 SERIES.each do |series_id, parts|
-  next unless parts.is_a?(Array)
-  parts.each do |part|
+  series_entries_with_appendix(series_id, parts).each do |part|
     next unless part.is_a?(Hash)
     legacy = part['legacy']
     next unless legacy
