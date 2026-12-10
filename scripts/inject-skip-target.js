@@ -2,14 +2,16 @@
 /*
  * Give every content page the skip link's target.
  *
- * The skip link is injected by _includes/site-nav.html, which all ~283 part
+ * The skip link is injected by _includes/site-nav.html, which all 283 part
  * pages include, and it points at #main. A page whose <main> carries no id
  * therefore gets a skip link that moves focus nowhere — the control looks
  * correct, it is keyboard-reachable, and it does nothing, which is worse than
  * not having it.
  *
- * 47 pages already have it (the hand-written-head set, done by
- * inject-theme-head.js). This does the remaining 255.
+ * All 283 already have it: the hand-written-head set was done by
+ * inject-theme-head.js, and the other 255 (240 via guide-head.html, 15 via
+ * llm-head.html) carry it in source. So this script normally changes 0
+ * pages; it is the guard that catches a new page that forgets.
  *
  * Only the FIRST <main> in a file is touched, and only if the document does
  * not already declare id="main" somewhere — a second id="main" would be
