@@ -17,6 +17,19 @@ Jekyll.
 
 ## Building it
 
+First step on a fresh clone — install the gems, build the site, and get the
+exact next command printed for you:
+
+```bash
+bash scripts/bootstrap.sh
+```
+
+That sets `LANG=C.UTF-8`/`LC_ALL=C.UTF-8` for its own process tree, runs
+`bundle install`, builds with `bundle exec jekyll build --safe --trace`, and
+prints `bash scripts/check-all.sh` as the next step. It is idempotent — safe
+to re-run. (Your own shell still needs the `export` below for manual
+commands.) Or do it by hand — this is what the bootstrap does:
+
 ```bash
 export LANG=C.UTF-8 LC_ALL=C.UTF-8    # Ruby defaults to US-ASCII here; the build dies on
                                         # the site's em-dashes without this
