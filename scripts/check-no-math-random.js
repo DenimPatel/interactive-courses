@@ -59,18 +59,15 @@ const REPO_ROOT = path.join(__dirname, "..");
 // Repo-relative POSIX path -> why it is still allowed to draw unseeded.
 const ALLOWLIST = {
   // Legacy multi-view-geometry pages: inline scripts only, no kit.
-  // Seeded-RNG migration is tracked separately; #41 takes the four
-  // densest (ransac, sfm-pipelines, pnp, calibration) first.
+  // Seeded-RNG migration is tracked separately; #41 migrated the four
+  // densest (ransac, sfm-pipelines, pnp, calibration) and removed their
+  // entries. The pages below still draw unseeded.
   "vision/multi-view-geometry/beyond/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/calibration/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41)",
   "vision/multi-view-geometry/epipolar/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
   "vision/multi-view-geometry/factorization/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
   "vision/multi-view-geometry/homography/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/pnp/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41)",
-  "vision/multi-view-geometry/ransac/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41)",
   "vision/multi-view-geometry/self-calibration/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
   "vision/multi-view-geometry/sfm/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/sfm-pipelines/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41)",
   "vision/multi-view-geometry/triangulation/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
   "vision/multi-view-geometry/trifocal/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
   // Legacy nonlinear-optimization pages: same inline-only shape.
