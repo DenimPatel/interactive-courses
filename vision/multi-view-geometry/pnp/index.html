@@ -329,8 +329,22 @@ redirect_from:
   }
   document.addEventListener('ic:theme', onTheme, false);
 
-  function gaussianNoise(std){
-    var u = Math.max(Math.random(), 1e-9), v = Math.random();
+  // Seeded RNG (mulberry32, #41): this page loads inline scripts only (no
+  // guide-core), so the stream is local. Fixed default seed 2026; each demo
+  // below holds its own stream, advanced by its Resample/Run control.
+  // Changing a seed constant changes the scenario.
+  function mulberry32(seed){
+    var a = seed >>> 0;
+    return function(){
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var pageRng = mulberry32(2026);
+  function gaussianNoise(std, rng){
+    var u = Math.max((rng || pageRng)(), 1e-9), v = (rng || pageRng)();
     return std * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
   }
 
@@ -601,15 +615,16 @@ redirect_from:
     var W = canvas.width, H = canvas.height;
     var curveCanvas = document.getElementById('s2-curve'), curveCtx = curveCanvas ? curveCanvas.getContext('2d') : null;
     var noiseEl = document.getElementById('s2-noise'), outEl = document.getElementById('s2-out');
+    var rngS2 = mulberry32(2026); // Step 2 stream: resample() advances it
     var base = trueObs();
     var obs = null, outlierMask = null;
 
     function resample(){
       var noise = parseFloat(noiseEl.value), outFrac = parseFloat(outEl.value);
-      outlierMask = POINTS3D.map(function(){ return Math.random() < outFrac; });
+      outlierMask = POINTS3D.map(function(){ return rngS2() < outFrac; });
       obs = base.map(function(p, i){
-        if (outlierMask[i]) return [ (Math.random()-0.5)*440, (Math.random()-0.5)*320 ];
-        return [ p[0]+gaussianNoise(noise), p[1]+gaussianNoise(noise) ];
+        if (outlierMask[i]) return [ (rngS2()-0.5)*440, (rngS2()-0.5)*320 ];
+        return [ p[0]+gaussianNoise(noise, rngS2), p[1]+gaussianNoise(noise, rngS2) ];
       });
       render();
     }
@@ -687,6 +702,7 @@ redirect_from:
     }
     // Solve the three law-of-cosines quadratics for (d1,d2,d3) via multi-start Newton.
     function solveP3Pdistances(pts, cam){
+      var rngS3 = mulberry32(2026); // per-call stream: update() is idempotent across repaints
       var obs = pts.map(function(X){ return MVG.project(K, cam, X); });
       var rays = obs.map(function(o){ return MVG.normalize([ (o.u-K.cx)/K.fx, (o.v-K.cy)/K.fy, 1 ]); });
       var lens = [
@@ -724,7 +740,7 @@ redirect_from:
       }
       var sols = [];
       for (var start=0; start<80; start++){
-        var d = [ 0.5+Math.random()*11, 0.5+Math.random()*11, 0.5+Math.random()*11 ];
+        var d = [ 0.5+rngS3()*11, 0.5+rngS3()*11, 0.5+rngS3()*11 ];
         for (var it=0; it<40; it++){
           var fv = F(d), Jv = JF(d);
           if (Math.hypot(fv[0],fv[1],fv[2]) < 1e-10) break;
@@ -818,15 +834,16 @@ redirect_from:
     var canvas = document.getElementById('s6-canvas'), imgCtx = canvas ? canvas.getContext('2d') : null;
     var IW = canvas ? canvas.width : 0, IH = canvas ? canvas.height : 0;
     var noiseEl = document.getElementById('s6-noise'), outEl = document.getElementById('s6-out'), tauEl = document.getElementById('s6-tau');
+    var rngS6 = mulberry32(2026); // Step 6 stream: resample()/runRansac() advance it
     var base = trueObs();
     var obs = null, outlierMask = null;
 
     function resample(){
       var noise = parseFloat(noiseEl.value), outFrac = parseFloat(outEl.value);
-      outlierMask = POINTS3D.map(function(){ return Math.random() < outFrac; });
+      outlierMask = POINTS3D.map(function(){ return rngS6() < outFrac; });
       obs = base.map(function(p, i){
-        if (outlierMask[i]) return [ (Math.random()-0.5)*440, (Math.random()-0.5)*320 ];
-        return [ p[0]+gaussianNoise(noise), p[1]+gaussianNoise(noise) ];
+        if (outlierMask[i]) return [ (rngS6()-0.5)*440, (rngS6()-0.5)*320 ];
+        return [ p[0]+gaussianNoise(noise, rngS6), p[1]+gaussianNoise(noise, rngS6) ];
       });
       document.getElementById('s6-noiseval').textContent = parseFloat(noiseEl.value).toFixed(1) + ' px';
       document.getElementById('s6-outval').textContent = (parseFloat(outEl.value)*100).toFixed(0) + '%';
@@ -867,7 +884,7 @@ redirect_from:
       for (var it=0; it<iters; it++){
         var idxs = [];
         while (idxs.length < sampleSize){
-          var r = Math.floor(Math.random()*n);
+          var r = Math.floor(rngS6()*n);
           if (idxs.indexOf(r) < 0) idxs.push(r);
         }
         var pts = idxs.map(function(i){ return POINTS3D[i]; });

@@ -372,8 +372,22 @@ redirect_from:
   }
   document.addEventListener('ic:theme', onTheme, false);
 
-  function gaussianNoise(std){
-    var u = Math.max(Math.random(), 1e-9), v = Math.random();
+  // Seeded RNG (mulberry32, #41): this page loads inline scripts only (no
+  // guide-core), so the stream is local. Fixed default seed 2026; each demo
+  // below holds its own stream, advanced by its control (Reset/New data/Run
+  // walk). Changing a seed constant changes the scenario.
+  function mulberry32(seed){
+    var a = seed >>> 0;
+    return function(){
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var pageRng = mulberry32(2026);
+  function gaussianNoise(std, rng){
+    var u = Math.max((rng || pageRng)(), 1e-9), v = (rng || pageRng)();
     return std * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
   }
 
@@ -526,10 +540,11 @@ redirect_from:
     var K = { fx: 480, fy: 480, cx: 0, cy: 0 };
     var Kinv = kInv3(K);
     var NPTS = 22, NCAMS = 7, IMG_HW = 340, IMG_HH = 250, PIX_NOISE = 0.3;
+    var rngS1 = mulberry32(2026); // Step 4 pipeline stream: initState() advances it
 
     function genScene(){
       var pts = [];
-      for (var i=0;i<NPTS;i++) pts.push([ (Math.random()*2-1)*3.4, (Math.random()*2-1)*3.4, (Math.random()*2-1)*2.6 ]);
+      for (var i=0;i<NPTS;i++) pts.push([ (rngS1()*2-1)*3.4, (rngS1()*2-1)*3.4, (rngS1()*2-1)*2.6 ]);
       var cams = [];
       for (var c=0;c<NCAMS;c++){
         var az = -0.55 + 1.10*(c/(NCAMS-1));
@@ -544,7 +559,7 @@ redirect_from:
           var p = MVG.project(K, cam, X);
           if (!p) return null;
           if (Math.abs(p.u) > IMG_HW || Math.abs(p.v) > IMG_HH) return null;
-          return [p.u + gaussianNoise(PIX_NOISE), p.v + gaussianNoise(PIX_NOISE)];
+          return [p.u + gaussianNoise(PIX_NOISE, rngS1), p.v + gaussianNoise(PIX_NOISE, rngS1)];
         });
       });
     }
@@ -810,17 +825,18 @@ redirect_from:
     var Kmat = [[K.fx,0,K.cx],[0,K.fy,K.cy],[0,0,1]];
     var Kinv = kInv3(K);
     var NPTS = 16, NCAMS = 6;
+    var rngS2 = mulberry32(2026); // Step 8 stream: genScene() advances it on Reset
 
     var strengthEl = document.getElementById('s2-strength');
     var st;
 
     function genScene(){
       var pts = [];
-      for (var i=0;i<NPTS;i++) pts.push([ (Math.random()*2-1)*2.3, (Math.random()*2-1)*2.3, (Math.random()*2-1)*1.6 ]);
+      for (var i=0;i<NPTS;i++) pts.push([ (rngS2()*2-1)*2.3, (rngS2()*2-1)*2.3, (rngS2()*2-1)*1.6 ]);
       var cams = [];
       for (var c=0;c<NCAMS;c++) cams.push(MVG.orbitCamera(c*(2*Math.PI/NCAMS)+0.2, 0.25+0.08*Math.sin(c*1.9), 8, [0,0,0]));
       var trueObs = cams.map(function(cam){ return pts.map(function(X){ var p = MVG.project(K,cam,X); return [p.u,p.v]; }); });
-      var dirV = MVG.normalize([Math.random()*2-1, Math.random()*2-1, Math.random()*2-1]);
+      var dirV = MVG.normalize([rngS2()*2-1, rngS2()*2-1, rngS2()*2-1]);
       return { pts:pts, cams:cams, trueObs:trueObs, dirV:dirV };
     }
     function projectGeneric(P, X){
@@ -937,6 +953,7 @@ redirect_from:
     var threshEl = document.getElementById('s1-vgthresh');
     var newBtn = document.getElementById('s1-vgnew');
     var NIMG = 9;
+    var rngVG = mulberry32(2026); // view-graph stream: genInliers() advances it
 
     var inliers = [];
     function genInliers(){
@@ -944,7 +961,7 @@ redirect_from:
       for (var i=0;i<NIMG;i++) for (var j=i+1;j<NIMG;j++){
         // neighbors on the ring share many matches; distant pairs share few or none
         var ringDist = Math.min(j-i, i+NIMG-j);
-        var base = Math.max(0, 52 - ringDist*16 + (Math.random()-0.5)*18);
+        var base = Math.max(0, 52 - ringDist*16 + (rngVG()-0.5)*18);
         inliers.push({ i:i, j:j, n: Math.max(0, Math.round(base)) });
       }
     }
@@ -1021,6 +1038,7 @@ redirect_from:
     var CW = curveCanvas.width, CH = curveCanvas.height;
     var noiseEl = document.getElementById('s5-dnoise');
     var NCAM = 12, RADIUS = 3.2;
+    var rngS5 = mulberry32(2026); // Step 5 drift stream: walkLoop() advances it
 
     var truth = [], drifted = [], corrected = null, odomNoise = 0.04, odomEdges = [];
 
@@ -1046,9 +1064,9 @@ redirect_from:
       odomEdges = [];
       for (var i=1;i<NCAM;i++){
         var rel = relPose(truth[i-1], truth[i]);
-        rel.x += (Math.random()-0.5)*2*odomNoise;
-        rel.y += (Math.random()-0.5)*2*odomNoise;
-        rel.th += (Math.random()-0.5)*2*odomNoise*0.5;
+        rel.x += (rngS5()-0.5)*2*odomNoise;
+        rel.y += (rngS5()-0.5)*2*odomNoise;
+        rel.th += (rngS5()-0.5)*2*odomNoise*0.5;
         odomEdges.push(rel);
         drifted.push(compose(drifted[i-1], rel));
       }
