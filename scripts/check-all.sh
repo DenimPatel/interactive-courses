@@ -11,9 +11,9 @@
 #                        `node scripts/smoke-guides.js <prefix>`.
 #   -h, --help           print this header and exit
 #
-# Runs, in order: lint-content, the six numerics checks
+# Runs, in order: lint-content, the eight numerics checks
 # (check-stats-viz, check-genmedia-viz, check-llm-app-sim, check-lie-viz,
-# check-calc-viz, check-serving-sim),
+# check-calc-viz, check-serving-sim, check-prob-viz, check-linalg-viz),
 # a Jekyll build only if _site is absent or stale (any Jekyll input newer
 # than _site/index.html), check-inline-scripts against _site,
 # check-stylesheet-order, check-no-external-links, check-no-math-random,
@@ -93,6 +93,8 @@ run_check "check-llm-app-sim (numerics)" node scripts/check-llm-app-sim.js
 run_check "check-lie-viz (numerics)" node scripts/check-lie-viz.js
 run_check "check-calc-viz (numerics)" node scripts/check-calc-viz.js
 run_check "check-serving-sim (numerics)" node scripts/check-serving-sim.js
+run_check "check-prob-viz (numerics)" node scripts/check-prob-viz.js
+run_check "check-linalg-viz (numerics)" node scripts/check-linalg-viz.js
 
 # check-inline-scripts runs against the built site. Build first only when
 # _site is absent or stale: a Jekyll input (content, _data, includes,
