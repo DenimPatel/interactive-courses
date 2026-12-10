@@ -37,7 +37,8 @@
     return { patches: out, grid: n, patch: patch, dim: patch * patch * image.c };
   }
 
-  // Sinusoidal 2-D position embeddings, the original ViT/NeRF construction.
+  // 1-D sinusoidal position embeddings over the flattened patch index, the
+  // original Transformer construction (shown for contrast with ViT learned).
   function positional(n, d) {
     var out = [];
     for (var p = 0; p < n; p++) {
