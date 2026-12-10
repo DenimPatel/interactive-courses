@@ -10,8 +10,9 @@
  * (chunk counts, no-redo under external notes) the demos rely on.
  *
  * Run: node scripts/check-llm-app-sim.js
- * Exits non-zero on the first failed assertion, printing the component, the
- * expected value and the value actually produced.
+ * Accumulates failures across all checks — printing each one (component,
+ * expected value, value actually produced) as it occurs — then exits
+ * non-zero at the end if any failed; every check runs to completion.
  *
  * Node-only, not wired into the Ruby CI, mirroring scripts/check-stats-viz.js. */
 'use strict';

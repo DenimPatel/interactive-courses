@@ -4,13 +4,20 @@
 # Content lint for the Jekyll site.
 #
 # Checks (see CLAUDE.md for the rules these enforce):
-#   1. Front matter has title/description/permalink/section, and string values are quoted.
+#   1. Front matter, on pages that already carry at least one of
+#      title/description/permalink/section, has all four keys; and any
+#      unquoted string value containing ": " or "#" must be quoted
+#      (booleans/null/numbers/flow collections are exempt).
 #   2. No part number is restated in a page's description.
 #   3. A title's "Part N" matches the series YAML `num` for that page's permalink.
-#   4. Every "<N>-part" string in the repo equals the real part count of the series it names.
+#   4. Every "<N>-part" string in the repo naming a series via a known
+#      volume-title hint (SERIES_NAME_HINTS, e.g. "16-part LLM training
+#      guide") equals that series' real part count; unrecognised
+#      "<N>-part" strings are not policed.
 #   5. Every series-YAML permalink (parts and appendix entries) resolves to an existing page, and vice versa.
 #   6. No bare href="/..." outside a `relative_url` filter.
-#   7. No literal `{{` / `{%` surviving inside a `{% raw %}...{% endraw %}` region.
+#   7. No `relative_url` expression inside a `{% raw %}...{% endraw %}` region
+#      (it would render literally instead of being evaluated by Liquid).
 #   8. Every series YAML `legacy` permalink (parts and appendix entries) appears in some page's `redirect_from`.
 #   9. README.md per-series counts and totals match _data/series/*.yml (parts only;
 #      appendix entries are not counted). README inventory lines have the form

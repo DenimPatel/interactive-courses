@@ -7,8 +7,9 @@
  * minimal Node sandbox and asserts a set of values that are independently known.
  *
  * Run: node scripts/check-stats-viz.js
- * Exits non-zero on the first failed assertion, printing the component, the
- * expected value and the value actually produced. */
+ * Accumulates failures across all checks — printing each one (component,
+ * expected value, value actually produced) as it occurs — then exits
+ * non-zero at the end if any failed; every check runs to completion. */
 'use strict';
 
 const fs = require('fs');

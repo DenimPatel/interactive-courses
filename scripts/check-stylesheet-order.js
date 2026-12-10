@@ -26,6 +26,19 @@
  * inject-theme-head.js wrote, which it originally emitted in the wrong order.
  *
  * Usage: node scripts/check-stylesheet-order.js [--fix]
+ *
+ * Without --fix: prints OUT OF ORDER and exits 1 listing every problem
+ * file; prints PASS and exits 0 when every scanned head is in order.
+ *
+ * With --fix: rewrites ONLY direct-link order inside a single source
+ * file (contiguous blocks, as rebuilt below). A file whose managed
+ * links are non-contiguous cannot be repaired this way — it is left
+ * unwritten, reported as cannot-repair, and --fix exits non-zero.
+ * Composed heads (guide-head.html / llm-head.html includes) are not
+ * expanded here: a page whose links arrive via an include has no
+ * direct links to reorder in its own file, so --fix can neither fix
+ * nor falsely claim to fix it — order inside the include files
+ * themselves is checked as ordinary files in _includes/.
  */
 "use strict";
 
@@ -123,8 +136,15 @@ for (const file of files) {
 }
 
 if (FIX) {
-  console.log("Reordered " + problems.length + " file(s).");
-  for (const p of problems) console.log("  " + p.file + "\n    " + p.order);
+  const cannotRepair = problems.filter((p) => !p.contiguous);
+  const repaired = problems.filter((p) => p.contiguous);
+  console.log("Reordered " + repaired.length + " file(s).");
+  for (const p of repaired) console.log("  " + p.file + "\n    " + p.order);
+  if (cannotRepair.length) {
+    console.log("CANNOT REPAIR " + cannotRepair.length + " file(s) (non-contiguous managed links; left unwritten):");
+    for (const p of cannotRepair) console.log("  " + p.file + "\n    " + p.order);
+    process.exit(1);
+  }
 } else if (problems.length) {
   console.log("OUT OF ORDER in " + problems.length + " file(s):");
   for (const p of problems) console.log("  " + p.file + "  " + p.order);
