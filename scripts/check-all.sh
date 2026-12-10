@@ -15,7 +15,7 @@
 # (check-stats-viz, check-genmedia-viz, check-llm-app-sim, check-lie-viz),
 # a Jekyll build only if _site is absent or stale (any Jekyll input newer
 # than _site/index.html), check-inline-scripts against _site,
-# check-stylesheet-order, check-no-external-links,
+# check-stylesheet-order, check-no-external-links, check-quiz-correct,
 # inject-skip-target --check, inject-theme-head --check, and — only behind
 # --smoke — smoke-guides. No check is skipped, weakened or xfail-ed:
 # every constituent runs exactly as documented in CLAUDE.md/README.md.
@@ -112,6 +112,7 @@ fi
 run_check "check-inline-scripts" node scripts/check-inline-scripts.js _site
 run_check "check-stylesheet-order" node scripts/check-stylesheet-order.js
 run_check "check-no-external-links" node scripts/check-no-external-links.js
+run_check "check-quiz-correct" node scripts/check-quiz-correct.js
 run_check "inject-skip-target --check" node scripts/inject-skip-target.js --check
 run_check "inject-theme-head --check" node scripts/inject-theme-head.js --check
 
