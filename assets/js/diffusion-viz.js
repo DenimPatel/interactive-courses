@@ -273,8 +273,10 @@
   // =========================================================================
   // ε = w·ε_cond + (1−w)·ε_uncond.
   function cfg(w, uncond, cond) { return w * cond + (1 - w) * uncond; }
-  // Guidance rescale: multiply the guided prediction by the ratio of the
-  // conditional prediction's std to the guided one's, to undo over-saturation.
+  // Guidance rescale: multiply the guided prediction by a caller-supplied
+  // ratio. This is the bare multiply only — it measures nothing. Callers
+  // typically pass the ratio of the conditional prediction's std to the
+  // guided one's, std(cond)/std(guided), to undo over-saturation.
   function cfgRescale(x, ratio) { return x * ratio; }
   // Guidance interval: full guidance only inside [tLo, tHi] of the trajectory.
   function cfgInterval(wBase, w, t, tLo, tHi) { return (t >= tLo && t <= tHi) ? w : wBase; }

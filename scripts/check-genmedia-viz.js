@@ -99,6 +99,14 @@ section('softmax and contrastive losses');
   const expected = -Math.log(Math.E / (Math.E + 1));
   close(expected, 0.31326168751822286, 1e-12, 'sanity: −log(e/(e+1))');
   close(GM.attn.infoNCE(sim, 1), expected, 1e-9, 'InfoNCE on the identity matrix');
+  // Symmetric InfoNCE averages both retrieval directions. On the
+  // non-symmetric matrix [[1,0],[1,0]] the row direction (image->text)
+  // gives [-log(e/(e+1)) + log(e+1)]/2 and the column direction gives
+  // ln2, so the symmetric loss is that pair averaged.
+  const asym = [[1, 0], [1, 0]];
+  const asymExpected = (((-Math.log(Math.E / (Math.E + 1))) + Math.log(Math.E + 1)) / 2 + Math.log(2)) / 2;
+  close(asymExpected, 0.7532044340390842, 1e-12, 'sanity: symmetric InfoNCE hand value on [[1,0],[1,0]]');
+  close(GM.attn.infoNCE(asym, 1), asymExpected, 1e-9, 'InfoNCE averages row and column directions');
   // diagonal logit 1 (positive), off-diagonal logit 0 (negative).
   close(GM.attn.sigmoidLoss(sim, { temperature: 1, bias: 0 }), (2 * Math.log(1 + Math.exp(-1)) + 2 * Math.log(2)) / 4, 1e-12, 'SigLIP loss on the identity matrix');
 

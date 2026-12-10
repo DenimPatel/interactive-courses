@@ -14,7 +14,10 @@
  * red") get identical vectors, which is the compositionality failure the page
  * demonstrates.
  *
- * Usage: node scripts/build-multimodal-embeddings.js
+ * Usage:
+ *   node scripts/build-multimodal-embeddings.js           regenerate (write) the JSON
+ *   node scripts/build-multimodal-embeddings.js --check   exit 0 iff the committed
+ *     JSON byte-matches a fresh regeneration, 1 otherwise; writes nothing.
  * Regenerate and commit the JSON whenever the concept list changes. */
 'use strict';
 
@@ -80,8 +83,6 @@ function normalize(v) {
 }
 
 const out = {
-  note: 'Illustrative concept-attribute embeddings, NOT real CLIP output. Image and text vectors share a concept attribute block and differ in seeded noise; regenerate with node scripts/build-multimodal-embeddings.js.',
-  dims: DIMS,
   blocks: { color: COLORS, shape: SHAPES, size: SIZES, count: COUNTS, scene: SCENES },
   concepts: CONCEPTS.map((c, i) => {
     const base = attrBlock(c.attrs);
@@ -100,6 +101,19 @@ const out = {
 };
 
 const dest = path.join(__dirname, '..', 'assets', 'data', 'multimodal-embeddings.json');
+const generated = JSON.stringify(out, null, 2) + '\n';
+
+if (process.argv.includes('--check')) {
+  let committed = null;
+  try { committed = fs.readFileSync(dest, 'utf8'); } catch (e) { /* missing file counts as mismatch */ }
+  if (committed === generated) {
+    console.log('ok: ' + path.relative(path.join(__dirname, '..'), dest) + ' matches regeneration (' + out.concepts.length + ' concepts)');
+    process.exit(0);
+  }
+  console.error('mismatch: ' + path.relative(path.join(__dirname, '..'), dest) + ' differs from regeneration (' + out.concepts.length + ' concepts); regenerate with node scripts/build-multimodal-embeddings.js');
+  process.exit(1);
+}
+
 fs.mkdirSync(path.dirname(dest), { recursive: true });
-fs.writeFileSync(dest, JSON.stringify(out, null, 2) + '\n');
+fs.writeFileSync(dest, generated);
 console.log('wrote ' + path.relative(path.join(__dirname, '..'), dest) + ' (' + out.concepts.length + ' concepts, ' + DIMS + ' dims)');
