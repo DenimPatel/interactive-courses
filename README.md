@@ -26,6 +26,18 @@ bundle exec jekyll build --safe --trace
 bundle exec jekyll serve               # local preview at http://localhost:4000/interactive-courses/
 ```
 
+Toolchain versions are pinned at the repo root: `.ruby-version` pins Ruby
+3.1 (matching CI/Pages, which set `ruby-version: '3.1'` in
+`.github/workflows/ci.yml` and `.github/workflows/pages.yml`) and `.nvmrc`
+pins Node 18 for the `scripts/check-*.js` checks and the smoke test. Install
+the pinned versions with your version manager before the first
+`bundle install` — e.g. `nvm use` for Node, and `rbenv install`/`mise install
+ruby@3.1` for Ruby (mise reads both files when its idiomatic version files are
+enabled for `ruby`/`node`; nvm and rbenv read them directly). Note the `csv`
+gem in the `Gemfile` is a local-build-only shim for Ruby ≥3.4, where `csv`
+left the standard library that Jekyll 3.9 requires — on the pinned Ruby 3.1
+`csv` is still stdlib (see the comment in the `Gemfile`).
+
 Run the link check before and after any page move — the failure count must not increase:
 
 ```bash
