@@ -661,7 +661,7 @@
 
   /**
    * Every layout this repo owns declares `<main id="main">` in its own markup.
-   * The ~570 standalone guide pages do not: they each carry a complete
+   * The 283 standalone guide pages do not: they each carry a complete
    * hand-written document and CLAUDE.md is explicit that their markup is not
    * to be migrated opportunistically. Rather than leave a skip link that
    * goes nowhere on most of the site, the id is stamped onto the first
