@@ -2,18 +2,43 @@
 
 A Jekyll site published by GitHub Pages at
 https://denimpatel.github.io/interactive-courses/. It holds every hand-written
-interactive guide:
+interactive guide. The per-series part counts below are lint-checked against
+`_data/series/*.yml` (parts only — appendix entries, which have no part
+number, are not counted) by check 9 in `scripts/lint-content.rb`. Keep each
+inventory line in the form
+``- <Series Name> (`<slug>`): N parts``, where `<slug>` is the series YAML
+filename without `.yml`:
 
-- **AI** — LLM Training (15 parts), LLM Serving (20), Building with LLMs (17),
-  Agents in Action (19), Generative Media (20), Multimodal Models (16).
-- **Vision & Geometry** — Multi-View Geometry (20), Nonlinear Optimization (5),
-  Lie Groups & Lie Algebras (12), plus the Guide Kit Demo.
-- **Math** — Linear Algebra (22), Calculus (14), Calculus in Motion (14),
-  Probability (20), Probability in Action (20), Statistics (32).
+- **AI**
+  - LLM Training (`llm_training`): 15 parts
+  - LLM Serving (`llm_serving`): 20 parts
+  - Building with LLMs (`building_with_llms`): 17 parts
+  - Agents in Action (`agents_in_action`): 19 parts
+  - Generative Media (`generative_media`): 20 parts
+  - Multimodal Models (`multimodal`): 16 parts
+- **Vision & Geometry**
+  - Multi-View Geometry (`multi_view_geometry`): 20 parts
+  - Nonlinear Optimization (`nonlinear_optimization`): 5 parts
+  - Lie Groups & Lie Algebras (`lie_theory`): 12 parts
+  - Guide Kit Demo (`guide_kit_demo`): 1 part (demo, not real content)
+- **Math**
+  - Linear Algebra (`linear_algebra`): 22 parts
+  - Calculus (`calculus`): 14 parts
+  - Calculus in Motion (`calculus_in_motion`): 14 parts
+  - Probability (`probability`): 20 parts
+  - Probability in Action (`probability_in_action`): 20 parts
+  - Statistics (`statistics`): 32 parts
 
-267 parts across 16 guides. Every guide is a standalone `<!DOCTYPE html>` page of
-hand-written `<canvas>` and vanilla JS — no framework, no npm, no build step beyond
-Jekyll.
+**Totals:** 267 parts across 16 series files — 266 parts across the 15 real guides, plus the
+1-part Guide Kit Demo (a working example of the guide kit, not real content).
+
+Every guide part page — and every appendix page — is a standalone
+`<!DOCTYPE html>` document of hand-written `<canvas>` and vanilla JS — no
+framework, no npm, no build step beyond Jekyll. The 19 pages that use a Jekyll
+layout instead are the homepage (`index.md`), the three section hubs, fourteen
+series hubs (`layout: series-hub`), and `404.html`; the two LLM series hubs
+(`ai/llm-training/index.html`, `ai/llm-serving/index.html`) are hand-built
+standalone documents like the part pages.
 
 ## Building it
 
@@ -91,13 +116,16 @@ an existing page:
 | A brand-new guide series | `scripts/new-series.sh <section> <series_id>` |
 
 Each writes from a template in `_templates/` and leaves `REPLACE_*` placeholders for you
-to fill in; none of them touch an existing file (`new-series.sh` does rewrite
-`_data/sections.yml` through a YAML round-trip to register the series — diff it before
-committing).
+to fill in, and never edits an existing *page*. The two scripts do touch existing YAML,
+though: `new-part.sh` appends the new part's entry to `_data/series/<series_id>.yml`
+(plain append — it does not rewrite existing entries), and `new-series.sh` rewrites
+`_data/sections.yml` through a YAML round-trip to register the series (which can
+reformat comments/quoting elsewhere in the file — diff it before committing).
 
 New guide pages should build on the guide kit — `_includes/guide-head.html`,
 `_includes/guide-footer.html`, `assets/css/guide.css`, `assets/js/guide-core.js`,
-`assets/js/guide-math.js`, `assets/js/guide-plot3d.js` — rather than pasting a new
+`assets/js/guide-math.js`, `assets/js/guide-plot3d.js`, `assets/js/guide-quiz.js` —
+rather than pasting a new
 `<style>`/`<script>` block. See `CLAUDE.md` for the full architecture.
 
 ## Cross-repo sync
