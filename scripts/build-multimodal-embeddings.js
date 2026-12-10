@@ -37,7 +37,9 @@ const DIMS = COLORS.length + SHAPES.length + SIZES.length + COUNTS.length + SCEN
 
 // --- the hand-authored concept matrix ----------------------------------------
 // `attrs` names one option from each block. `caption` is the natural-language
-// side of the pair. `pair` groups the two word-order variants that share attrs.
+// side of the pair. `same: true` marks the second word-order variant (it
+// shares `attrs` with `red-square`, and its emitted `sameAttributesAs` points
+// back to `red-square`).
 const CONCEPTS = [
   { id: 'red-square', caption: 'a red square', attrs: { color: 'red', shape: 'square', size: 'large', count: 'one', scene: 'plain' } },
   { id: 'square-red-reordered', caption: 'a square that is red', attrs: { color: 'red', shape: 'square', size: 'large', count: 'one', scene: 'plain' }, same: true },

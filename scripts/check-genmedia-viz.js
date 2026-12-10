@@ -11,8 +11,10 @@
  * values that are independently known.
  *
  * Run: node scripts/check-genmedia-viz.js
- * Exits non-zero on the first failure, printing the component, the expected
- * value and the value actually produced. Mirrors scripts/check-stats-viz.js. */
+ * Accumulates failures across all checks — printing each one (component,
+ * expected value, value actually produced) as it occurs — then exits
+ * non-zero at the end if any failed; every check runs to completion.
+ * Mirrors scripts/check-stats-viz.js. */
 'use strict';
 
 const fs = require('fs');

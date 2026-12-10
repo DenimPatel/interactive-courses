@@ -28,6 +28,11 @@
  * target.
  *
  * Idempotent. Usage: node scripts/tokenize-rgb-args.js [--check]
+ *
+ * --check writes nothing and exits non-zero when any page would change
+ * (or contains an unresolved triple); a clean tree exits 0. The default
+ * (write) mode rewrites pages in place and is unchanged: it exits 0 even
+ * when a triple is left unresolved (that report stays informational).
  */
 "use strict";
 
@@ -126,5 +131,8 @@ if (unresolved.length) {
   for (const [hex, sites] of byHex) {
     console.log(`  ${hex}  x${sites.length}   ${sites.slice(0, 3).join(", ")}${sites.length > 3 ? " …" : ""}`);
   }
-  process.exitCode = CHECK_ONLY ? 1 : 0;
 }
+/* --check must fail (non-zero) when anything would change or is
+   unresolved; the default write mode is unchanged and stays exit 0
+   (its unresolved-triple report remains informational, as before). */
+process.exitCode = CHECK_ONLY && (changed > 0 || unresolved.length > 0) ? 1 : 0;

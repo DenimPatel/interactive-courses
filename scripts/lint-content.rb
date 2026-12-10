@@ -4,14 +4,26 @@
 # Content lint for the Jekyll site.
 #
 # Checks (see CLAUDE.md for the rules these enforce):
-#   1. Front matter has title/description/permalink/section, and string values are quoted.
+#   1. Front matter, on pages that already carry at least one of
+#      title/description/permalink/section, has all four keys; and any
+#      unquoted string value containing ": " or "#" must be quoted
+#      (booleans/null/numbers/flow collections are exempt).
 #   2. No part number is restated in a page's description.
 #   3. A title's "Part N" matches the series YAML `num` for that page's permalink.
-#   4. Every "<N>-part" string in the repo equals the real part count of the series it names.
+#   4. Every "<N>-part" string in the repo naming a series via a known
+#      volume-title hint (SERIES_NAME_HINTS, e.g. "16-part LLM training
+#      guide") equals that series' real part count; unrecognised
+#      "<N>-part" strings are not policed.
 #   5. Every series-YAML permalink (parts and appendix entries) resolves to an existing page, and vice versa.
 #   6. No bare href="/..." outside a `relative_url` filter.
-#   7. No literal `{{` / `{%` surviving inside a `{% raw %}...{% endraw %}` region.
+#   7. No `relative_url` expression inside a `{% raw %}...{% endraw %}` region
+#      (it would render literally instead of being evaluated by Liquid).
 #   8. Every series YAML `legacy` permalink (parts and appendix entries) appears in some page's `redirect_from`.
+#   9. README.md per-series counts and totals match _data/series/*.yml (parts only;
+#      appendix entries are not counted). README inventory lines have the form
+#      `- <Series Name> (\`<slug>\`): N parts` and the totals line reads
+#      `**Totals:** T parts across S series files — R parts across the R_S real
+#      guides, plus ...`; see check 9 below for how the old prose format is handled.
 #
 # This is warn-only for files that already existed on origin/main — the goal is to stop
 # NEW problems, not to force a mass cleanup of the existing 250k-word site in one pass.
@@ -349,6 +361,122 @@ SERIES.each do |series_id, parts|
     Array(legacy).each do |l|
       unless ALL_REDIRECTS.include?(l)
         add(violations, "_data/series/#{series_id}.yml", "legacy URL #{l} does not appear in any page's redirect_from")
+      end
+    end
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 9. README.md per-series counts and totals match _data/series/*.yml
+# ---------------------------------------------------------------------------
+#
+# README's inventory is hand-maintained prose, so it drifts (#62). This check
+# pins it to the YAML (parts only — appendix entries carry no `num` and stay
+# uncounted everywhere, exactly as check 4 counts).
+#
+# The parseable format (documented at the top of README.md) is one inventory
+# line per series, `- <Series Name> (`<slug>`): N parts`, where <slug> is the
+# _data/series/<slug>.yml filename, plus on one line
+# `**Totals:** T parts across S series files — R parts across the R_S real
+# guides, plus ...`. A series whose inventory line is tagged
+# `(demo, not real content)` is excluded from the "real" totals; that tag is
+# the marker, so a new demo series needs only the tag, not a code change.
+#
+# Warn/fail split — follows checks 1-8 (warn-only on files that existed
+# before your change, fails only on new/changed files via `add`/`CHANGED`):
+#   - Old prose format (no inventory lines and no totals line, e.g.
+#     origin/main before #62): one warn-only violation recorded directly
+#     (changed=false), so the linter stays green (exit 0) on the pre-#62
+#     tree while nudging the migration. This is the ONLY case that bypasses
+#     `add` — once the format is adopted it is gone.
+#   - New format present (inventory lines and/or a totals line): every
+#     discrepancy goes through `add`, exactly like the other checks. On this
+#     batch branch README.md is changed, so wrong counts fail (exit 1) and
+#     correct counts pass. On main after #62 lands, a wrong count in an
+#     untouched README warns only; the first commit that edits README.md
+#     turns it red until fixed. That transition is deliberate: it is what
+#     makes "fails on a deliberately wrong count" true from the first
+#     README edit without breaking CI on the un-migrated tree.
+
+if File.file?('README.md')
+  readme_text = File.read('README.md', encoding: 'UTF-8')
+
+  inventory = {}
+  inventory_dupes = []
+  demo_inventory = Set.new
+  readme_text.scan(/-\s+.*?\(`([a-z0-9_]+)`\):\s*(\d+)\s+parts?\b([^\n]*)/) do |slug, n_str, suffix|
+    if inventory.key?(slug)
+      inventory_dupes << slug
+    else
+      inventory[slug] = n_str.to_i
+      demo_inventory << slug if suffix.to_s.include?('(demo')
+    end
+  end
+
+  totals_line = readme_text[/\*\*Totals:\*\*[^\n]*/]
+  totals = totals_line && totals_line.match(/(\d+)\s+parts?\s+across\s+(\d+)\s+series\s+files?\s+—\s+(\d+)\s+parts?\s+across\s+(?:the\s+)?(\d+)\s+real\s+guides?/i)
+
+  real_slugs = SERIES.keys - demo_inventory.to_a
+  expected_total = SERIES_PART_COUNT.values.sum
+  expected_real = real_slugs.sum { |sid| SERIES_PART_COUNT[sid] }
+
+  if inventory.empty? && totals_line.nil?
+    violations << ['README.md',
+                   'check 9: README.md still uses the pre-#62 prose inventory; migrate it to ' \
+                   '"- <Series Name> (`<slug>`): N parts" lines plus a "**Totals:**" line so this ' \
+                   'check can police the counts (warn-only until then)',
+                   false]
+  else
+    inventory_dupes.uniq.each do |slug|
+      add(violations, 'README.md', "check 9: README.md lists series `#{slug}` more than once")
+    end
+
+    inventory.each do |slug, n|
+      if SERIES.key?(slug)
+        expected = SERIES_PART_COUNT[slug]
+        if n != expected
+          add(violations, 'README.md',
+              "check 9: README.md says #{n} parts for `#{slug}`, but " \
+              "_data/series/#{slug}.yml has #{expected} parts")
+        end
+      else
+        add(violations, 'README.md',
+            "check 9: README.md lists `#{slug}` (#{n} parts), but there is no _data/series/#{slug}.yml")
+      end
+    end
+
+    missing = SERIES.keys - inventory.keys
+    if missing.any?
+      add(violations, 'README.md',
+          "check 9: README.md inventory is missing series: #{missing.sort.join(', ')} " \
+          '(expected one "- <Series Name> (`<slug>`): N parts" line per _data/series/*.yml)')
+    end
+
+    if !totals_line.nil? && totals.nil?
+      add(violations, 'README.md',
+          'check 9: README.md "**Totals:**" line does not match the expected format ' \
+          '"**Totals:** T parts across S series files — R parts across the R_S real guides, plus ..."')
+    elsif totals
+      t_parts, t_series, r_parts, r_guides = totals.captures.map(&:to_i)
+      if t_parts != expected_total
+        add(violations, 'README.md',
+            "check 9: README.md totals say #{t_parts} parts across all series files, " \
+            "but _data/series/*.yml sum to #{expected_total} parts")
+      end
+      if t_series != SERIES.length
+        add(violations, 'README.md',
+            "check 9: README.md totals say #{t_series} series files, " \
+            "but there are #{SERIES.length} _data/series/*.yml files")
+      end
+      if r_parts != expected_real
+        add(violations, 'README.md',
+            "check 9: README.md totals say #{r_parts} real parts, " \
+            "but the non-demo series sum to #{expected_real} parts")
+      end
+      if r_guides != real_slugs.length
+        add(violations, 'README.md',
+            "check 9: README.md totals say #{r_guides} real guides, " \
+            "but there are #{real_slugs.length} non-demo series")
       end
     end
   end

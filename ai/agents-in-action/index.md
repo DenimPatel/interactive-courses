@@ -18,7 +18,7 @@ description: An interactive, step-by-step guide to agentic applications - workfl
 
 <p class="section-lede" style="max-width:70ch;">The throughline is the same documentation assistant, grown from a single tool call into an evaluated, hardened deployment. Where an idea belongs to the training or serving layer instead, this volume links out rather than re-teaching: <a href="{{ '/ai/llm-training/tools-agents/' | relative_url }}">Part 14 of the training guide</a> owns tool use as a post-training problem, and <a href="{{ '/ai/llm-serving/workloads/' | relative_url }}">Part 18 of the serving guide</a> owns agent traffic as a workload shape. Keep the <a href="{{ '/ai/agents-in-action/glossary/' | relative_url }}">glossary</a> and the decision tables with it open.</p>
 
-<h3 class="era-heading">Already know some of this? Start here</h3>
+<h2 class="era-heading">Already know some of this? Start here</h2>
 <table class="route-table">
   <thead><tr><th>If you...</th><th>Start at</th></tr></thead>
   <tbody>

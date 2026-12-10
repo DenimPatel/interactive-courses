@@ -18,7 +18,7 @@ description: An interactive, step-by-step guide to building applications with la
 
 <p class="section-lede" style="max-width:70ch;">The companion volume, <a href="{{ '/ai/agents-in-action/' | relative_url }}">Agents in Action</a>, picks up where this one stops: workflows and agents, tool design, memory and compaction, evaluation, fine-tuning for products, and production hardening. The two share one running example &mdash; an assistant over a documentation corpus &mdash; grown across both volumes, so the embedding space you build here is the one the agent searches in there. Keep the <a href="{{ '/ai/building-with-llms/glossary/' | relative_url }}">glossary</a> open for notation, and treat <a href="{{ '/ai/llm-training/tokens/' | relative_url }}">Part 2 of the training guide</a> as the deeper treatment of the tokenizer.</p>
 
-<h3 class="era-heading">Already know some of this? Start here</h3>
+<h2 class="era-heading">Already know some of this? Start here</h2>
 <table class="route-table">
   <thead><tr><th>If you...</th><th>Start at</th></tr></thead>
   <tbody>
