@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+/*
+ * Per-page transfer-size budget: html + unique locally-referenced CSS/JS.
+ *
+ * WHY THIS EXISTS. recon (#4 Repo/CI §3, baselined in #5 at eb3a9aa) put the
+ * median page at 396 KiB with no check tracking regression of that number:
+ * every guide page inlines its own <style> and demo script on top of the
+ * shared theme/styles/chrome sheets, so a fat shared asset or a bloated page
+ * grows the median silently. This script is that tracker (#49).
+ *
+ * METHOD (mirrors the recon measurement). Walk the built site (_site) and,
+ * for every content page, sum: the page's own html bytes + the bytes of each
+ * unique locally-referenced stylesheet/script asset it loads.
+ *
+ *   - Content pages only: redirect stubs are excluded. A stub is detected by
+ *     its `<meta http-equiv="refresh" content="0;url=...">` (jekyll-redirect-
+ *     from output), per the task spec, not by filename.
+ *   - Local references only: `<link rel=stylesheet href=...>` and
+ *     `<script src=...>` values that are local — starting with the site
+ *     baseurl `/interactive-courses/` (stripped to resolve into _site), an
+ *     absolute `/...` path, or a path relative to the referencing page.
+ *     Each distinct asset is counted once per page (dedupe per page).
+ *   - Query strings and fragments on a reference do not name a different file.
+ *
+ * DELIBERATELY EXCLUDED. CDN payloads (https://cdn.jsdelivr.net KaTeX/Plotly,
+ * ~4.6 MB on Plotly pages — tracked separately as a fragility decision, not
+ * this budget) and runtime `fetch()` JSON under assets/data/ (loaded on
+ * demand by a few pages, not part of the per-page html+CSS/JS transfer the
+ * recon measured). Fonts, images and the favicon are likewise not `<link
+ * rel=stylesheet>`/`<script src>` references and are not counted.
+ *
+ * STATISTICS. median / p90 / max / min over the per-page totals, printed in
+ * KiB to 1dp (bytes / 1024) plus the page count. p90 is the nearest-rank
+ * value (the ceil(0.9*n)-th smallest total). Thresholds below compare exact
+ * bytes, so the 1dp display rounding never flips a result.
+ *
+ * THRESHOLDS / PROVENANCE. Issue #49's baseline (from #5, recon at eb3a9aa:
+ * median 396 KiB, max 462 KiB) was re-measured on this tree at 0661efb
+ * (2026-12-10, fresh `bundle exec jekyll build --safe --trace`): the tree
+ * has grown slightly since the baseline (SEO tags, headings), so the
+ * literal #49 values would fail immediately — the thresholds are therefore
+ * the fresh measured median/max, in exact bytes, rounded to whole bytes:
+ *
+ *   median 406,412 B (396.9 KiB over 303 content pages, 36 stubs excluded)
+ *   max    474,306 B (463.2 KiB; math/probability-in-action/probabilistic-ml)
+ *
+ * Tighten them only by a later measured improvement, and re-measure before
+ * raising them. Exit 1 if the median exceeds THRESHOLD_MEDIAN_BYTES or any
+ * single page exceeds THRESHOLD_MAX_BYTES; exit 0 otherwise. Fails closed
+ * (exit 1) when _site is missing — build first.
+ *
+ * Usage: node scripts/check-transfer-size.js [dir]   (default: _site)
+ */
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+// Fresh measurement at 0661efb, 2026-12-10 (see header). Exact bytes.
+const THRESHOLD_MEDIAN_BYTES = 406412; // 396.9 KiB
+const THRESHOLD_MAX_BYTES = 474306; //    463.2 KiB
+
+const BASEURL = "/interactive-courses/";
+const root = path.resolve(process.argv[2] || "_site");
+
+function walk(dir, out) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(p, out);
+    else if (entry.name.endsWith(".html")) out.push(p);
+  }
+  return out;
+}
+
+if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+  console.error("FAIL: " + root + " does not exist — build the site first (bundle exec jekyll build --safe --trace)");
+  process.exit(1);
+}
+
+// Resolve a local reference to a path inside _site, or return null when it
+// names no local file (external CDN URL, protocol-relative URL, empty).
+function resolveLocal(pageFile, ref) {
+  const clean = ref.split(/[?#]/)[0].trim();
+  if (!clean) return null;
+  if (/^(https?:)?\/\//i.test(clean)) return null; // CDN / external
+  if (/^[a-z][a-z0-9+.-]*:/i.test(clean) && !clean.startsWith("/")) return null; // data:, mailto:, etc.
+  let rel;
+  if (clean.startsWith(BASEURL)) rel = clean.slice(BASEURL.length);
+  else if (clean.startsWith("/")) rel = clean.slice(1);
+  else rel = path.relative(root, path.join(path.dirname(pageFile), clean));
+  const abs = path.join(root, rel);
+  // Containment: never read outside the built site.
+  if (!(abs === root || abs.startsWith(root + path.sep))) return null;
+  return abs;
+}
+
+function isRedirectStub(html) {
+  return /<meta\b[^>]*http-equiv\s*=\s*["']refresh["'][^>]*content\s*=\s*["']0\s*;\s*url=/i.test(html);
+}
+
+function localRefs(html) {
+  const refs = [];
+  let m;
+  const linkRe = /<link\b[^>]*>/gi;
+  while ((m = linkRe.exec(html)) !== null) {
+    const tag = m[0];
+    if (!/\brel\s*=\s*["'][^"']*\bstylesheet\b/i.test(tag)) continue;
+    const href = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i);
+    if (href) refs.push(href[1]);
+  }
+  const scriptRe = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  while ((m = scriptRe.exec(html)) !== null) refs.push(m[1]);
+  return refs;
+}
+
+const pages = walk(root, []);
+const sizes = []; // { bytes, rel }
+let stubs = 0;
+const missing = [];
+
+for (const page of pages.sort()) {
+  const html = fs.readFileSync(page, "utf8");
+  if (isRedirectStub(html)) {
+    stubs += 1;
+    continue;
+  }
+  const relPage = path.relative(root, page);
+  const seen = new Set();
+  let total = fs.statSync(page).size;
+  for (const ref of localRefs(html)) {
+    const abs = resolveLocal(page, ref);
+    if (!abs || seen.has(abs)) continue;
+    seen.add(abs);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+      total += fs.statSync(abs).size;
+    } else {
+      missing.push(relPage + " -> " + ref);
+    }
+  }
+  sizes.push({ bytes: total, file: relPage });
+}
+
+if (sizes.length === 0) {
+  console.error("FAIL: no content pages found under " + root + " (redirect stubs excluded) — is this a built _site?");
+  process.exit(1);
+}
+
+sizes.sort((a, b) => a.bytes - b.bytes);
+const n = sizes.length;
+const median = n % 2 === 1 ? sizes[(n - 1) / 2].bytes : (sizes[n / 2 - 1].bytes + sizes[n / 2].bytes) / 2;
+const p90 = sizes[Math.max(0, Math.ceil(0.9 * n) - 1)].bytes;
+const max = sizes[n - 1];
+const min = sizes[0];
+const kib = (b) => (b / 1024).toFixed(1) + " KiB";
+
+console.log("check-transfer-size: " + n + " content pages (" + stubs + " redirect stubs excluded) under " + root);
+console.log("  median " + kib(median) + "  (" + Math.round(median) + " B; threshold " + kib(THRESHOLD_MEDIAN_BYTES) + ")");
+console.log("  p90    " + kib(p90) + "  (" + p90 + " B)");
+console.log("  max    " + kib(max.bytes) + "  (" + max.bytes + " B; threshold " + kib(THRESHOLD_MAX_BYTES) + ")  " + max.file);
+console.log("  min    " + kib(min.bytes) + "  (" + min.bytes + " B)  " + min.file);
+
+let failed = false;
+if (missing.length > 0) {
+  failed = true;
+  console.error("FAIL: " + missing.length + " locally-referenced CSS/JS asset(s) not found in " + root + ":");
+  for (const line of missing.slice(0, 20)) console.error("  " + line);
+  if (missing.length > 20) console.error("  ... and " + (missing.length - 20) + " more");
+}
+if (median > THRESHOLD_MEDIAN_BYTES) {
+  failed = true;
+  console.error("FAIL: median " + kib(median) + " exceeds threshold " + kib(THRESHOLD_MEDIAN_BYTES) + " (" + THRESHOLD_MEDIAN_BYTES + " B)");
+}
+const overMax = sizes.filter((s) => s.bytes > THRESHOLD_MAX_BYTES);
+if (overMax.length > 0) {
+  failed = true;
+  console.error("FAIL: " + overMax.length + " page(s) exceed max threshold " + kib(THRESHOLD_MAX_BYTES) + " (" + THRESHOLD_MAX_BYTES + " B):");
+  for (const s of overMax) console.error("  " + kib(s.bytes) + "  " + s.file);
+}
+
+if (failed) {
+  console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
+  process.exit(1);
+}
+console.log("RESULT: PASS — median and max within budget at 0661efb baseline (406412 B / 474306 B)");
+process.exit(0);
