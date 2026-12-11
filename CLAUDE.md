@@ -313,6 +313,10 @@ source pages:
   IIFE opener is discarded in full, silently, on every page.
 - `check-transfer-size.js` — per-page transfer budget (html + unique local CSS/JS)
   against the median/max thresholds in its header (#97 core step in `check-all.sh`).
+- `check-no-raw-hex.js` — no hex outside the token layer (#109 core step in
+  `check-all.sh`): bare paint (`fillStyle = '#…'`) and any CSS hex outside
+  `theme.css` fail; `|| '#…'` fallback chains and the enumerated fallback
+  constants listed in its header pass.
 - `check-stylesheet-order.js` — the link order above.
 - `inject-skip-target.js` — every content page's `<main>` needs `id="main"`, which is the
   skip link's target. A page without it gets a skip link that moves focus nowhere.

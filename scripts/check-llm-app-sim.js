@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-/* Numerics self-check for assets/js/llm-app-sim.js.
+/* llm-app-numbers.json provenance (was the file's top-level _meta, pruned #115 as dead — no consumer read it): purpose="Volatile, sourced reference figures for the two LLM-application volumes. Every caveat is deliberate: a number without its date and source is a liability. Pages load this file at runtime and fall back to an inline FALLBACK if the fetch fails." as_of="2026-09" rule="If a figure can rot (a price, a context window, a benchmark score, a spec revision), it lives here with a `source` string carrying a date. If it cannot rot (BM25's formula, an algorithm's name), it lives in the prose."
+ *
+ * Numerics self-check for assets/js/llm-app-sim.js.
  *
  * The repository has no JavaScript test framework, and a wrong BM25, RRF, HNSW
  * traversal or cost formula silently poisons every page in two volumes (36 parts

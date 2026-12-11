@@ -65,7 +65,7 @@ bash scripts/check-all.sh
 That runs the content linter, the numerics self-checks, a Jekyll build when
 `_site` is stale, and the built-site guards (inline scripts, transfer size,
 mobile overflow, stylesheet
-order, no external links, no `Math.random`, quiz correctness, and the
+order, no external links, no `Math.random`, no raw hex, quiz correctness, and the
 skip-target/theme-head checks). The transfer-size check budgets each page's
 html + unique local CSS/JS against the median/max thresholds in
 `check-transfer-size.js`. The mobile-overflow sweep loads every built
@@ -153,7 +153,11 @@ here. Field notes, the blog and the AI record pages also live in that repo
   `description`. `scripts/lint-content.rb` checks both on new/changed pages.
 - **Seeded randomness only.** Every stochastic demo draws through
   `Prob.rng`, never `Math.random()`, so a reload reproduces the same
-  scenario. `scripts/check-no-math-random.js` enforces this.
+  scenario.   `scripts/check-no-math-random.js` enforces this.
+- **Tokens, not raw hex.** Every colour outside `theme.css`/`theme-tokens.js`
+  comes from a token read at draw time (`THEME.ink()`, `css('--…') || '#…'`
+  fallback chains). `scripts/check-no-raw-hex.js` fails on bare-paint hex;
+  new fallback constants must be enumerated in its header.
 - **Never link to the companion site.** This site is closed over itself —
   do not add links to the `DenimPatel/AI` site or repo;
   `scripts/check-no-external-links.js` fails the build on them. Citing other

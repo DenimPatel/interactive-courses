@@ -29,8 +29,10 @@
  * and the kit demo) predate the guide kit and still draw unseeded; they
  * are enumerated below file by file, not by directory, so a new page in
  * the same series is flagged the day it is written. An entry is removed
- * only by the migration issue that seeds that file (#41 migrates the
- * four densest MVG pages and removes their entries). A stale entry — a
+ * only by the migration issue that seeds that file (#41 migrated the
+ * four densest MVG pages; #100 migrated the remaining eight MVG pages
+ * and removed their entries; #101 migrated the five nonlinear-
+ * optimization pages and removed theirs). A stale entry — a
  * file that no longer exists or no longer contains an executable hit —
  * fails the check, so the allowlist cannot rot into a blanket exemption.
  *
@@ -58,35 +60,11 @@ const REPO_ROOT = path.join(__dirname, "..");
 
 // Repo-relative POSIX path -> why it is still allowed to draw unseeded.
 const ALLOWLIST = {
-  // Legacy multi-view-geometry pages: inline scripts only, no kit.
-  // Seeded-RNG migration is tracked separately; #41 migrated the four
-  // densest (ransac, sfm-pipelines, pnp, calibration) and removed their
-  // entries. The pages below still draw unseeded.
-  "vision/multi-view-geometry/beyond/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/epipolar/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/factorization/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/homography/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/self-calibration/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/sfm/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/triangulation/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  "vision/multi-view-geometry/trifocal/index.html": "legacy MVG page, seeded-RNG migration tracked separately (#41 covers ransac/sfm-pipelines/pnp/calibration)",
-  // Legacy nonlinear-optimization pages: same inline-only shape.
-  "vision/nonlinear-optimization/3d-rotations/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/gradient-descent/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/pose-graph/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/rotations/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/slam/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  // Older llm-training pages predate the kit's seeded-RNG discipline and
-  // use window.LLMG, not window.Guide; allowlisted here by #10 rather
-  // than migrated opportunistically in the same change.
-  "ai/llm-training/architecture/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/evaluation/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/language-models/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/pretraining/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/reasoning/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  // The kit demo's slider initialisation; not a stochastic demo, but it
-  // is executable and unseeded today, so it is enumerated, not hidden.
-  "vision/guide-kit-demo/bar-chart/index.html": "legacy kit-demo page, allowlisted by #10 pending seeded-RNG migration"
+  // No entries remain: #41 migrated the four densest MVG pages; #100 the
+  // remaining eight MVG pages; #101 all five nonlinear-optimization pages;
+  // #102 the five legacy llm-training pages (architecture, evaluation,
+  // language-models, pretraining, reasoning) and the guide-kit-demo
+  // bar-chart page. Any future executable Math.random is an offence.
 };
 
 const SCAN_DIRS = ["assets/js", "ai", "vision", "math", "_includes", "_layouts"];
