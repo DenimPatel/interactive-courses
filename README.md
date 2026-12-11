@@ -96,7 +96,15 @@ ruby scripts/lint-content.rb
 ```
 
 Run every local check in one go with `bash scripts/check-all.sh` (add `--smoke [prefix]`
-to also run the rendered-page smoke test below).
+to also run the rendered-page smoke test below). One of the core checks is the
+transfer-size budget: per-page html + unique local CSS/JS against the median/max
+thresholds in `check-transfer-size.js` (#97 core step, post-build). Another is the
+mobile-overflow sweep: it loads every built page in a real browser at a 390px
+viewport and fails on any page that scrolls sideways on a phone. It is part of
+`check-all.sh` (and CI) since #96; like the smoke test it needs Playwright
+installed (`npm i -g playwright`, or run via `npx`), and unlike the smoke test
+it is not opt-in — `node scripts/check-mobile-overflow.js [prefix]` runs it
+standalone.
 
 The rendered-page smoke test loads every built guide in a real browser and fails on
 console errors and blank canvases. It is a local dev aid, not part of CI:

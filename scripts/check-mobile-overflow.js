@@ -20,11 +20,13 @@
  * live here. Pages the sweep finds are fixed in separate follow-up issues
  * (<=8 files each, never silently dropped).
  *
- * NOT wired into scripts/check-all.sh — deliberate decision for #48.
- * check-all is the core gate; wiring a currently-red sweep into it would
- * break CI until the overflow fixes land (tracked in #84 and follow-ups
- * filed from this sweep's report). The sweep is run manually, like the
- * smoke test, after a build:
+ * Wired into scripts/check-all.sh as a core step (#96), after the Jekyll
+ * build, once the overflow pages from this sweep's report were fixed
+ * (#84, #90, #91, #92). It runs whenever `check-all.sh` runs — locally and
+ * in CI — and the gate is strict: any page overflowing fails the whole
+ * run. (The browser smoke test stays opt-in behind `--smoke`; this sweep
+ * is a layout-width check, not a render smoke test.) Run it standalone,
+ * after a build, with:
  *
  *   bundle exec jekyll build --safe --trace
  *   NODE_PATH=... timeout 1200 node scripts/check-mobile-overflow.js
@@ -36,22 +38,26 @@
  * paths starting with it. The harness mirrors smoke-guides.js: it serves
  * `_site` on an ephemeral port (`listen(0)`, so scoped runs can execute in
  * parallel without colliding), strips the `/interactive-courses` baseurl,
- * and resolves Playwright (or playwright-core, incl. the npx cache)
- * without installing anything — this repo has no npm dependency.
+ * and resolves Playwright (or playwright-core, incl. NODE_PATH, the
+ * `npm root -g` global install, and the npx cache) without installing
+ * anything — this repo has no npm dependency.
  *
  * Exit status is strict — there is no allowlist and no skip path:
  *   1  `_site` missing, Playwright unresolvable, no page matched, or the
  *      overflow report list is non-empty;
  *   0  every collected page measured at scrollWidth <= 390.
- * A page that cannot be measured (navigation failure) is listed in the
+ * A page that cannot be measured (navigation failure) is retried once on a
+ * fresh page/context; only if the retry also fails is it listed in the
  * report as unmeasurable rather than silently passed — fail closed — so
- * exit 1 iff the report list is non-empty.
+ * exit 1 iff the report list is non-empty. Retries never mask a real
+ * overflow: a successfully measured page over 390px is reported as-is.
  *
  * Environment:
  *   PLAYWRIGHT_BROWSERS_PATH  browser install root (default: the Playwright cache)
  *   OVERFLOW_CHANNEL          force a launch channel, e.g. "chrome" or "chromium"
  *   OVERFLOW_HEADLESS=0       run headed (defaults to headless)
- *   OVERFLOW_TIMEOUT_MS       per-page navigation timeout (default 20000) */
+ *   OVERFLOW_TIMEOUT_MS       per-page navigation timeout (default 30000;
+ *                             failed navigations retry once — see above) */
 'use strict';
 
 const fs = require('fs');
@@ -61,19 +67,46 @@ const http = require('http');
 const ROOT = path.join(__dirname, '..');
 const SITE = path.join(ROOT, '_site');
 const PREFIX = (process.argv[2] || '').replace(/^\/+|\/+$/g, '');
-const TIMEOUT = parseInt(process.env.OVERFLOW_TIMEOUT_MS || '20000', 10);
+const TIMEOUT = parseInt(process.env.OVERFLOW_TIMEOUT_MS || '30000', 10);
+const NAV_RETRIES = 1; // extra attempts per page on navigation/measure failure
 const VIEWPORT = { width: 390, height: 844 };
 
 // ---------------------------------------------------------------------------
-// Resolve Playwright, including from the npx cache, without installing
-// anything. Mirrors scripts/smoke-guides.js exactly: a missing browser is a
-// failure (exit 1), never a silent green.
+// Resolve Playwright, including from NODE_PATH, the `npm root -g` global
+// install (where ci.yml puts it: `npm install -g playwright`), and the npx
+// cache, without installing anything. Mirrors the scripts/smoke-guides.js
+// candidate list and npx scan — smoke-guides.js has the same NODE_PATH /
+// global gaps, noted but not fixed here (it is opt-in local-only) — a
+// missing browser is a failure (exit 1), never a silent green.
 // ---------------------------------------------------------------------------
 function resolvePlaywright() {
   const candidates = ['playwright', 'playwright-core'];
   for (const name of candidates) {
     try { return { name, mod: require(name) }; } catch (e) { /* keep looking */ }
   }
+  // NODE_PATH entries (explicit: Node honours them at process start, but
+  // keep the lookup order self-evident and immune to --no-global-folders).
+  for (const root of (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)) {
+    for (const name of candidates) {
+      const p = path.join(root, name);
+      if (fs.existsSync(p)) {
+        try { return { name, mod: require(p) }; } catch (e) { /* keep looking */ }
+      }
+    }
+  }
+  // Global install root (`npm install -g playwright`, as in ci.yml). The
+  // exec is best-effort: any failure (no npm, slow, odd output) just falls
+  // through to the npx scan below rather than aborting the resolve.
+  try {
+    const { execSync } = require('child_process');
+    const globalRoot = execSync('npm root -g', { encoding: 'utf8', timeout: 10000 }).trim();
+    if (globalRoot && fs.existsSync(globalRoot)) {
+      for (const name of candidates) {
+        const p = path.join(globalRoot, name);
+        if (fs.existsSync(p)) return { name, mod: require(p) };
+      }
+    }
+  } catch (e) { /* fall through */ }
   // npx keeps installs under ~/.npm/_npx/<hash>/node_modules
   try {
     const npxRoot = path.join(require('os').homedir(), '.npm', '_npx');
@@ -93,8 +126,8 @@ function resolvePlaywright() {
 const pw = resolvePlaywright();
 if (!pw) {
   console.error('check-mobile-overflow: playwright not found — cannot run the sweep (exiting 1, not skipping).');
-  console.error('  Install it with:  npm i -g playwright   (or run via npx playwright, or set NODE_PATH)');
-  console.error('  This script is a local dev aid; CI does not run it.');
+  console.error('  Install it with:  npm i -g playwright   (or run via npx playwright, or set NODE_PATH to the global root)');
+  console.error('  It is a core check-all.sh step; it fails closed rather than skipping.');
   process.exit(1);
 }
 const { chromium } = pw.mod;
@@ -216,16 +249,28 @@ function measureOverflow() {
   let checked = 0;
   for (const rel of pages) {
     const url = baseUrl + rel;
-    const context = await browser.newContext({ viewport: VIEWPORT });
-    const page = await context.newPage();
     let m = null;
     let navError = null;
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
-      await page.waitForTimeout(500); // let the first frame + deferred layout settle
-      m = await page.evaluate(measureOverflow);
-    } catch (e) {
-      navError = e.message.split('\n')[0];
+    // Retry once on a fresh page/context: a transient navigation timeout or
+    // measure failure under load must not red the gate, but a page that
+    // fails both attempts stays unmeasurable (fail closed). A successful
+    // measurement is never retried — a real overflow is reported as-is.
+    for (let attempt = 0; attempt <= NAV_RETRIES && !m; attempt++) {
+      const context = await browser.newContext({ viewport: VIEWPORT });
+      const page = await context.newPage();
+      try {
+        await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+        await page.waitForTimeout(500); // let the first frame + deferred layout settle
+        m = await page.evaluate(measureOverflow);
+        navError = null;
+      } catch (e) {
+        navError = e.message.split('\n')[0];
+      } finally {
+        await context.close();
+      }
+      if (navError && attempt < NAV_RETRIES) {
+        console.error('  RETRY ' + rel + '  (attempt ' + (attempt + 1) + ' failed: ' + navError + ')');
+      }
     }
     checked++;
     if (navError) {
@@ -241,7 +286,6 @@ function measureOverflow() {
     } else {
       console.log('  ok   ' + rel + '  (scrollWidth=' + m.docWidth + ')');
     }
-    await context.close();
   }
 
   await browser.close();

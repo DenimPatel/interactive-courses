@@ -6,7 +6,17 @@
  * but expects Plotly to already be loaded (guide-head.html's `plotly: true` include).
  * The 19 existing vision pages keep their own inline copies; new pages should use
  * window.GuidePlot3D instead.
- * Load after Plotly and before any page-specific <script>. */
+ * Load after Plotly and before any page-specific <script>.
+ *
+ * Keyboard (#99, verified 2026-12-10 on math/linear-algebra/rotations #rot-plot with
+ * Playwright/Chromium): Plotly's native arrow-key orbit works once the plot has been
+ * clicked/interacted with (render hash changes on ArrowRight/ArrowUp), and mouse-drag
+ * orbit works as before. But the Plotly div is NOT Tab-reachable — it carries no
+ * tabindex and has no focusable descendant, so a keyboard-only reader cannot get
+ * there to start orbiting. That gap is Plotly's, not this kit's; making the div
+ * focusable would need a page-level tabindex + focus call. Follow-up, not done here:
+ * give plot divs tabindex=0 (or a labelled focus target) so Tab reaches them and the
+ * native orbit is keyboard-discoverable. No orbit is reimplemented here. */
 (function (global) {
   "use strict";
 

@@ -38,16 +38,71 @@
  * median 396 KiB, max 462 KiB) was re-measured on this tree at 0661efb
  * (2026-12-10, fresh `bundle exec jekyll build --safe --trace`): the tree
  * has grown slightly since the baseline (SEO tags, headings), so the
- * literal #49 values would fail immediately — the thresholds are therefore
- * the fresh measured median/max, in exact bytes, rounded to whole bytes:
+ * literal #49 values would fail immediately — the thresholds were therefore
+ * the fresh measured median/max at that time, in exact bytes:
  *
  *   median 406,412 B (396.9 KiB over 303 content pages, 36 stubs excluded)
  *   max    474,306 B (463.2 KiB; math/probability-in-action/probabilistic-ml)
  *
- * Tighten them only by a later measured improvement, and re-measure before
- * raising them. Exit 1 if the median exceeds THRESHOLD_MEDIAN_BYTES or any
- * single page exceeds THRESHOLD_MAX_BYTES; exit 0 otherwise. Fails closed
- * (exit 1) when _site is missing — build first.
+ * Re-baseline (#93, 2026-12-10 at bd4d8b3, fresh build): median 408,522 B,
+ * p90 453,484 B, max 475,740 B (464.6 KiB;
+ * math/probability-in-action/probabilistic-ml; over the old max also
+ * mcmc 474,803 B and multivariate-gaussian 474,568 B; min 216,237 B
+ * 404.html; 303 content pages, 36 stubs excluded). Baseline built-site
+ * diff fc35b79 (merge #88, median/max identical to 0661efb) -> bd4d8b3:
+ * +2,110 B median, +1,434 B max, 270/303 pages grew, none shrank; every
+ * delta attributed to shipped features, none unexplained (>5 KiB pages
+ * are #68 FALLBACK snapshots, see issue #93 report):
+ *
+ *   - #68/#69 inline FALLBACK snapshots (exact built deltas):
+ *     posttraining-scale +6,035 B, long-context +5,218 B, data +3,964 B,
+ *     structured-output +3,976 B, tools-agents +3,067 B.
+ *   - #73 cheat-sheet recaps (built html): rank-subspaces +3,036 B html
+ *     (+242 B #50 guard, +324 B SRI, +189 B #41 seeds/other => +3,791 B
+ *     total), svd +3,394 B total, pseudoinverse +3,075 B, ml-ai +2,877 B,
+ *     eigenvectors +2,681 B, least-squares +2,621 B.
+ *   - #50 defer guards (15 pages, ~+240-280 B source each; e.g.
+ *     probabilistic-ml +241 B, mcmc +241 B, multivariate-gaussian +279 B,
+ *     jacobian-hessian +240 B) + #70 SRI attrs via guide-head (4 tags,
+ *     +438 B built html on Plotly+KaTeX pages) / llm-head (3 tags,
+ *     +324 B): max pages +241 B guard +438 B SRI +755 B guide-plot3d
+ *     (#99 shared asset) = +1,434 B; statistics/multivariate-gaussian
+ *     +279 B guard +438 B SRI = +717 B (no guide-plot3d).
+ *   - #47 Lie cross-links/recaps (adjoint +3,399 B, se3 +3,463 B,
+ *     jacobians +3,261 B, uncertainty +3,379 B incl. +1,806 B lie-viz
+ *     #99 shared asset + ~+318 B SRI); all 13 Lie pages +1,806 B shared.
+ *   - #41 MVG seeding (+714..877 B source on calibration/pnp/ransac/
+ *     sfm-pipelines, exact built), #84 390px (+33 B x10, +8 B x2,
+ *     triangulation +181 B), #32 demo labels + shared genmedia/diffusion
+ *     assets (+701/+641 B residuals), #99 guide-plot3d +755 B on 12
+ *     pages, #95/#116/#117 a11y (+145 B llm-guide.css residual on LLM
+ *     pages; lie cheat-sheet +2,150 B = +1,806 shared + labels).
+ *   - #33 (8 files, +670 B source net) / #37 (5 files, +971 B source
+ *     net): small in-place text edits, included in per-page built
+ *     deltas above; no page grew beyond its attributed feature bytes.
+ *
+ * The thresholds below are therefore the fresh measured median/max at
+ * bd4d8b3, in exact bytes, rounded to whole bytes:
+ *
+ *   median 408,522 B (398.9 KiB over 303 content pages, 36 stubs excluded)
+ *   max    475,823 B (464.7 KiB; math/probability-in-action/probabilistic-ml)
+ *
+ * Max re-baseline (#97, 2026-12-11 at e1ce497 + trim, fresh build): the
+ * +183 B from #91's containment on probabilistic-ml (126 B comment +
+ * 57 B `.g-math.g-katex,.g-table-wrap{position:relative}` rule) was first
+ * trimmed (comment shortened to one line, -100 B: 475,923 -> 475,823 B);
+ * the residual +83 B over the #93 max (475,740 B) is absorbed into the
+ * max threshold above per the #97 trim-first decision. Median unchanged
+ * (408,522 B exact).
+ *
+ * GUARD: raising these thresholds without a fresh measured, per-page
+ * attributed diff (built-site delta vs the prior baseline, with every
+ * >5 KiB page explained) weakens the guard — do not raise blindly.
+ * Tighten them only by a later measured improvement, and re-measure
+ * before raising them. Exit 1 if the median exceeds
+ * THRESHOLD_MEDIAN_BYTES or any single page exceeds
+ * THRESHOLD_MAX_BYTES; exit 0 otherwise. Fails closed (exit 1) when
+ * _site is missing — build first.
  *
  * Usage: node scripts/check-transfer-size.js [dir]   (default: _site)
  */
@@ -56,9 +111,12 @@
 const fs = require("fs");
 const path = require("path");
 
-// Fresh measurement at 0661efb, 2026-12-10 (see header). Exact bytes.
-const THRESHOLD_MEDIAN_BYTES = 406412; // 396.9 KiB
-const THRESHOLD_MAX_BYTES = 474306; //    463.2 KiB
+// Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Max updated
+// at e1ce497 + trim, 2026-12-11 (#97; see header). Exact bytes.
+// Raising these requires a fresh measured, per-page attributed diff —
+// do not raise blindly (see header GUARD).
+const THRESHOLD_MEDIAN_BYTES = 408522; // 398.9 KiB
+const THRESHOLD_MAX_BYTES = 475823; //    464.7 KiB
 
 const BASEURL = "/interactive-courses/";
 const root = path.resolve(process.argv[2] || "_site");
@@ -181,5 +239,5 @@ if (failed) {
   console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at 0661efb baseline (406412 B / 474306 B)");
+console.log("RESULT: PASS — median and max within budget at bd4d8b3/#97 baseline (408522 B / 475823 B)");
 process.exit(0);

@@ -14,7 +14,8 @@
  *   Lie.euler   ZYX (yaw, pitch, roll) conversions and a gimbal-lock indicator
  *   Lie.numJac  central-difference Jacobian on any pair of (plus, minus) operators
  *   Lie.kabsch  closed-form rotation alignment (Horn's quaternion method)
- *   Lie.view3d  orthographic 3D canvas with drag-to-orbit and optional drag handles
+ *   Lie.view3d  orthographic 3D canvas with drag-to-orbit, arrow-key orbit and
+ *               optional drag handles
  *
  * Conventions: vectors are plain arrays, matrices are arrays of rows. Right-perturbation
  * is the default everywhere (X ⊕ τ = X·Exp(τ)); the left versions carry an L suffix.
@@ -558,6 +559,12 @@
   // Orthographic, z up. view.az / view.el in radians. Drag on empty canvas to orbit;
   // opts.handles() may return [{x,y,r,id}] in logical coords, and opts.onHandle(id,x,y)
   // receives drags that start on one. draw(view) is called on every change.
+  // Keyboard (additive, #99): when orbit is enabled the canvas is focusable and the
+  // arrow keys orbit on the same view.az / view.el state and redraw path as the
+  // pointer drag (ArrowLeft/Right step az, ArrowUp/Down step el, clamped to the
+  // pointer path's [-1.45, 1.45]). The pointer path has no pan or wheel zoom, so
+  // there is no Shift+arrow pan/zoom — arrows orbit only. opts.ariaLabel overrides
+  // the default label; a page-supplied aria-label / role / tabindex is respected.
   function view3d(canvas, opts) {
     opts = opts || {};
     var W = opts.width || 640, H = opts.height || 400;
@@ -727,6 +734,28 @@
     function end() { drag = null; canvas.style.cursor = 'grab'; }
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
+
+    // Keyboard orbit (#99): same az/el state and redraw() as the pointer path
+    // above. ArrowRight mimics dragging right (az -= step, cf. pointermove),
+    // ArrowUp mimics dragging up (el += step); el is clamped exactly as in
+    // pointermove. No pan/zoom exists in the pointer path, so none is added
+    // here — arrows orbit only, whatever modifiers are held.
+    if (opts.orbit !== false) {
+      if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
+      if (!canvas.hasAttribute('role')) canvas.setAttribute('role', 'application');
+      if (!canvas.hasAttribute('aria-label') && !canvas.hasAttribute('aria-labelledby')) {
+        canvas.setAttribute('aria-label', opts.ariaLabel || '3D view — arrow keys orbit');
+      }
+      canvas.addEventListener('keydown', function (ev) {
+        var step = 0.1, handled = true;
+        if (ev.key === 'ArrowLeft') view.az += step;
+        else if (ev.key === 'ArrowRight') view.az -= step;
+        else if (ev.key === 'ArrowUp') view.el = Math.max(-1.45, Math.min(1.45, view.el + step));
+        else if (ev.key === 'ArrowDown') view.el = Math.max(-1.45, Math.min(1.45, view.el - step));
+        else handled = false;
+        if (handled) { ev.preventDefault(); redraw(); }
+      });
+    }
 
     // Inverse of project for a point constrained to the screen plane through the origin
     // shifted by `anchor` — used by drag handles that move in the view plane.
