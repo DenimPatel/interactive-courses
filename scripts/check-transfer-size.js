@@ -95,6 +95,14 @@
  * max threshold above per the #97 trim-first decision. Median unchanged
  * (408,522 B exact).
  *
+ * Re-baseline (#128, 2026-12-11 at c2b24b5 + range-label batch A, fresh
+ * build): 70 `for=` attributes on 8 llm-serving pages (+1,130 B total)
+ * moved the median page (cluster +218 B overtakes modalities): median
+ * 408,696 -> 408,797 B (+101 B). Max unchanged 477,837 B. Absorbed as
+ * the mechanical cost of the a11y label rollout (#128-#164 batches);
+ * later batches re-measure at integration (trim-first per #97/#121 —
+ * for= attributes cannot be trimmed without losing the association).
+ *
  * Re-baseline (#121, 2026-12-11 at a2161b0 + guide-plot3d keyboard trim,
  * fresh build): guide-plot3d.js grew 10,037 -> 12,051 B (+2,014 B net
  * after maximal trim from +4,853 B; logic unchanged) for Tab-focusable
@@ -123,10 +131,11 @@ const path = require("path");
 
 // Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Max updated
 // at e1ce497 + trim, 2026-12-11 (#97; see header). Median+max updated
-// at a2161b0 + trim, 2026-12-11 (#121; see header). Exact bytes.
+// at a2161b0 + trim, 2026-12-11 (#121; see header). Median updated
+// at c2b24b5 + range labels, 2026-12-11 (#128; see header). Exact bytes.
 // Raising these requires a fresh measured, per-page attributed diff —
 // do not raise blindly (see header GUARD).
-const THRESHOLD_MEDIAN_BYTES = 408696; // 399.1 KiB
+const THRESHOLD_MEDIAN_BYTES = 408797; // 399.2 KiB
 const THRESHOLD_MAX_BYTES = 477837; //    466.6 KiB
 
 const BASEURL = "/interactive-courses/";
@@ -250,5 +259,5 @@ if (failed) {
   console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at a2161b0/#121 baseline (408696 B / 477837 B)");
+console.log("RESULT: PASS — median and max within budget at a2161b0/#121 + #128 baseline (408797 B / 477837 B)");
 process.exit(0);
