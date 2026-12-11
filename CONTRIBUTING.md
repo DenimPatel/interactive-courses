@@ -63,10 +63,13 @@ bash scripts/check-all.sh
 ```
 
 That runs the content linter, the numerics self-checks, a Jekyll build when
-`_site` is stale, and the built-site guards (inline scripts, stylesheet
-order, no external links, no `Math.random`, quiz correctness, and the
-skip-target/theme-head checks). Add `--smoke [prefix]` to also load built
-pages in a real browser; unscoped it is slow (~400s), so scope it, e.g.
+`_site` is stale, and the built-site guards (inline scripts, mobile overflow,
+stylesheet order, no external links, no `Math.random`, quiz correctness, and the
+skip-target/theme-head checks). The mobile-overflow sweep loads every built
+page at a 390px viewport in a real browser and fails on sideways scrolling;
+it is a core step (needs Playwright installed, like the smoke test, but is
+not behind `--smoke`). Add `--smoke [prefix]` to also load built pages in a
+real browser; unscoped it is slow (~400s), so scope it, e.g.
 `bash scripts/check-all.sh --smoke math/statistics`.
 
 Two checks are also worth running on their own:

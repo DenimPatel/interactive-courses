@@ -20,11 +20,13 @@
  * live here. Pages the sweep finds are fixed in separate follow-up issues
  * (<=8 files each, never silently dropped).
  *
- * NOT wired into scripts/check-all.sh — deliberate decision for #48.
- * check-all is the core gate; wiring a currently-red sweep into it would
- * break CI until the overflow fixes land (tracked in #84 and follow-ups
- * filed from this sweep's report). The sweep is run manually, like the
- * smoke test, after a build:
+ * Wired into scripts/check-all.sh as a core step (#96), after the Jekyll
+ * build, once the overflow pages from this sweep's report were fixed
+ * (#84, #90, #91, #92). It runs whenever `check-all.sh` runs — locally and
+ * in CI — and the gate is strict: any page overflowing fails the whole
+ * run. (The browser smoke test stays opt-in behind `--smoke`; this sweep
+ * is a layout-width check, not a render smoke test.) Run it standalone,
+ * after a build, with:
  *
  *   bundle exec jekyll build --safe --trace
  *   NODE_PATH=... timeout 1200 node scripts/check-mobile-overflow.js
@@ -94,7 +96,7 @@ const pw = resolvePlaywright();
 if (!pw) {
   console.error('check-mobile-overflow: playwright not found — cannot run the sweep (exiting 1, not skipping).');
   console.error('  Install it with:  npm i -g playwright   (or run via npx playwright, or set NODE_PATH)');
-  console.error('  This script is a local dev aid; CI does not run it.');
+  console.error('  It is a core check-all.sh step; it fails closed rather than skipping.');
   process.exit(1);
 }
 const { chromium } = pw.mod;

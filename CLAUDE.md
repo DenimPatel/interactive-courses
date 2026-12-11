@@ -53,9 +53,11 @@ bundle exec htmlproofer _site --disable-external --swap-urls '^/interactive-cour
 # new/changed files (diffed against the default branch); see scripts/lint-content.rb
 ruby scripts/lint-content.rb
 
-# rendered-page smoke test: loads built pages from _site in a real browser, fails on
+# browser smoke test: loads built pages from _site in a real browser, fails on
 # console/page errors and blank canvases. Local dev aid, NOT in CI. Pass a path prefix
-# to scope it.
+# to scope it. (check-mobile-overflow.js is NOT opt-in like this: it is a core
+# check-all.sh step — and runs in CI — since #96, failing on any page whose
+# document scrollWidth exceeds 390px at a 390px viewport.)
 node scripts/smoke-guides.js
 node scripts/smoke-guides.js math/statistics
 
@@ -301,9 +303,9 @@ theme.
 
 `scripts/` holds the numerics tests (`check-*-viz.js`, `check-llm-app-sim.js`), which load
 the domain layer into a Node sandbox and execute it, asserting on the computed values (not
-on the source text). Of the theme-layer checks, only `check-inline-scripts.js` runs against
-the built site (`_site`); `check-stylesheet-order.js` and `inject-skip-target.js` read the
-source pages:
+on the source text). Of the theme-layer checks, `check-inline-scripts.js` and
+`check-mobile-overflow.js` run against the built site (`_site`);
+`check-stylesheet-order.js` and `inject-skip-target.js` read the source pages:
 
 - `check-inline-scripts.js` — compiles every inline `<script>` the way a browser does. A
   top-level `return` is legal in CJS and fatal in a browser, so a boot script missing its
