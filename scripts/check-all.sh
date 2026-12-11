@@ -128,7 +128,8 @@ run_check "check-inline-scripts" node scripts/check-inline-scripts.js _site
 # Per-page transfer-size budget (#97): html + unique local CSS/JS per page
 # against the median/max thresholds in check-transfer-size.js. Core step
 # (after the build, unconditional) — the #93 thresholds pass as re-baselined
-# for #91's containment rule (see the script header).
+# for #91's containment rule (see the script header). Headroom below 5% is
+# report-only WARN (#232: never fails here; --strict-headroom is manual).
 run_check "check-transfer-size" node scripts/check-transfer-size.js _site
 
 # Mobile horizontal-overflow sweep (#96): loads every built page at a

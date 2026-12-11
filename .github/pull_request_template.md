@@ -33,6 +33,9 @@ full commands; CI re-runs the build, link check, linter, and `check-all.sh`):
       pass; no allowlist was widened. (`check-all.sh`, CI, and the
       `scripts/check-*.js` guards are the spec — if one is wrong, fix the
       check itself and call it out here.)
+- [ ] New JS/CSS (or any new feature asset): byte size stated vs the
+      transfer headroom (see `scripts/check-transfer-size.js` header,
+      #232); manifest updated (`--manifest`) if a new asset landed.
 - [ ] Diff stays within the batch budget (MAX_DIFF 300 changed lines /
       8 files per issue; split larger work into follow-up issues/PRs).
 
