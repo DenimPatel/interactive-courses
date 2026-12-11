@@ -95,6 +95,12 @@
  * max threshold above per the #97 trim-first decision. Median unchanged
  * (408,522 B exact).
  *
+ * Re-baseline (#153, 2026-12-11 at 5cfbf20 + pia ranges B, fresh build):
+ * 12 `for=` attributes on probabilistic-ml (+164 B) pushed the max page
+ * 477,837 -> 478,001 B (containment comment already minimal from #97 —
+ * nothing left to trim). Absorbed exact; median unchanged 408,797 B.
+ * Remaining range batches (#154-164) re-measure at integration.
+ *
  * Re-baseline (#128, 2026-12-11 at c2b24b5 + range-label batch A, fresh
  * build): 70 `for=` attributes on 8 llm-serving pages (+1,130 B total)
  * moved the median page (cluster +218 B overtakes modalities): median
@@ -132,11 +138,12 @@ const path = require("path");
 // Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Max updated
 // at e1ce497 + trim, 2026-12-11 (#97; see header). Median+max updated
 // at a2161b0 + trim, 2026-12-11 (#121; see header). Median updated
-// at c2b24b5 + range labels, 2026-12-11 (#128; see header). Exact bytes.
+// at c2b24b5 + range labels, 2026-12-11 (#128; see header). Max updated
+// at 5cfbf20 + pia ranges B, 2026-12-11 (#153; see header). Exact bytes.
 // Raising these requires a fresh measured, per-page attributed diff —
 // do not raise blindly (see header GUARD).
 const THRESHOLD_MEDIAN_BYTES = 408797; // 399.2 KiB
-const THRESHOLD_MAX_BYTES = 477837; //    466.6 KiB
+const THRESHOLD_MAX_BYTES = 478001; //    466.8 KiB
 
 const BASEURL = "/interactive-courses/";
 const root = path.resolve(process.argv[2] || "_site");
@@ -259,5 +266,5 @@ if (failed) {
   console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at a2161b0/#121 + #128 baseline (408797 B / 477837 B)");
+console.log("RESULT: PASS — median and max within budget at a2161b0/#121 + #128/#153 baseline (408797 B / 478001 B)");
 process.exit(0);
