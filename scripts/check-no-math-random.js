@@ -60,26 +60,11 @@ const REPO_ROOT = path.join(__dirname, "..");
 
 // Repo-relative POSIX path -> why it is still allowed to draw unseeded.
 const ALLOWLIST = {
-  // Legacy multi-view-geometry pages: inline scripts only, no kit.
-  // Seeded-RNG migration is tracked separately; #41 migrated the four
-  // densest (ransac, sfm-pipelines, pnp, calibration) and #100 migrated
-  // the remaining eight (beyond, epipolar, factorization, homography,
-  // self-calibration, sfm, triangulation, trifocal), removing their
-  // entries. No MVG entries remain.
-  // No nonlinear-optimization entries remain: #101 migrated all five
-  // (3d-rotations, gradient-descent, pose-graph, rotations, slam) and
-  // removed their entries.
-  // Older llm-training pages predate the kit's seeded-RNG discipline and
-  // use window.LLMG, not window.Guide; allowlisted here by #10 rather
-  // than migrated opportunistically in the same change.
-  "ai/llm-training/architecture/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/evaluation/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/language-models/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/pretraining/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  "ai/llm-training/reasoning/index.html": "legacy llm-training page, allowlisted by #10 pending seeded-RNG migration",
-  // The kit demo's slider initialisation; not a stochastic demo, but it
-  // is executable and unseeded today, so it is enumerated, not hidden.
-  "vision/guide-kit-demo/bar-chart/index.html": "legacy kit-demo page, allowlisted by #10 pending seeded-RNG migration"
+  // No entries remain: #41 migrated the four densest MVG pages; #100 the
+  // remaining eight MVG pages; #101 all five nonlinear-optimization pages;
+  // #102 the five legacy llm-training pages (architecture, evaluation,
+  // language-models, pretraining, reasoning) and the guide-kit-demo
+  // bar-chart page. Any future executable Math.random is an offence.
 };
 
 const SCAN_DIRS = ["assets/js", "ai", "vision", "math", "_includes", "_layouts"];
