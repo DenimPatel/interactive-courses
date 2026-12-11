@@ -355,9 +355,17 @@ redirect_from:
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  var _rand = Math.random;
-  function gaussianNoise(std){
-    var u = Math.max(_rand(), 1e-9), v = _rand();
+  // Seeded RNG (mulberry32, #101; pattern from #41): this page loads inline
+  // scripts only (no guide-core), so the stream is local. pageRng is the
+  // persistent default stream (fixed seed 2026); buildTrajectory swaps in a
+  // fresh mulberry32(seed) only for its hand-verified seeded scenarios and
+  // restores pageRng afterwards, so "New scenario" (no seed) advances this
+  // stream — a reload reproduces the first scenario, successive clicks
+  // differ deterministically. Changing the seed constant changes the scenario.
+  var pageRng = mulberry32(2026);
+  function gaussianNoise(std, rand){
+    var r = rand || pageRng;
+    var u = Math.max(r(), 1e-9), v = r();
     return std * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
   }
   function wrap(a){ return Math.atan2(Math.sin(a), Math.cos(a)); }
@@ -527,23 +535,22 @@ redirect_from:
   // A `seed` pins the random draw to a specific, hand-verified-good outcome (found by searching
   // thousands of seeds offline for one where loop closure improves *every* pose, not just the
   // average) — pure per-page-load randomness occasionally produced a technically-real but visually
-  // unconvincing improvement. Omit `seed` for genuine randomness (used by "New scenario").
+  // unconvincing improvement. Omit `seed` to draw from the page's persistent
+  // seeded stream instead (used by "New scenario"; #101).
   function buildTrajectory(noiseTrans, noiseRot, biasDth, seed){
     biasDth = biasDth === undefined ? 0.05 : biasDth;
-    var prevRand = _rand;
-    if (seed !== undefined) _rand = mulberry32(seed);
+    var rand = seed !== undefined ? mulberry32(seed) : pageRng;
     var truePoses = [
       [0,0,0.15], [3,1,0.5], [5,4,1.15], [4,7,2.05], [1,7.5,2.75], [-2,5,-2.5], [-1,1.5,-1.05]
     ];
     var odoms = [];
     for (var i=0;i<truePoses.length-1;i++){
       var u = relativeOdom(truePoses[i], truePoses[i+1]);
-      odoms.push({ dx: u.dx+gaussianNoise(noiseTrans), dy: u.dy+gaussianNoise(noiseTrans), dth: wrap(u.dth+biasDth+gaussianNoise(noiseRot)) });
+      odoms.push({ dx: u.dx+gaussianNoise(noiseTrans, rand), dy: u.dy+gaussianNoise(noiseTrans, rand), dth: wrap(u.dth+biasDth+gaussianNoise(noiseRot, rand)) });
     }
     var landmark = [1.5, 3.2];
-    var obsLast = { d: predictRange(truePoses[6], landmark)+gaussianNoise(0.15), b: wrap(predictBearing(truePoses[6], landmark)+gaussianNoise(0.03)) };
-    var obsEarly = { d: predictRange(truePoses[1], landmark)+gaussianNoise(0.15), b: wrap(predictBearing(truePoses[1], landmark)+gaussianNoise(0.03)) };
-    _rand = prevRand;
+    var obsLast = { d: predictRange(truePoses[6], landmark)+gaussianNoise(0.15, rand), b: wrap(predictBearing(truePoses[6], landmark)+gaussianNoise(0.03, rand)) };
+    var obsEarly = { d: predictRange(truePoses[1], landmark)+gaussianNoise(0.15, rand), b: wrap(predictBearing(truePoses[1], landmark)+gaussianNoise(0.03, rand)) };
     return { truePoses: truePoses, odoms: odoms, landmark: landmark, obsLast: obsLast, obsEarly: obsEarly };
   }
   function deadReckon(truePose0, odoms){

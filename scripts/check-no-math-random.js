@@ -31,7 +31,8 @@
  * the same series is flagged the day it is written. An entry is removed
  * only by the migration issue that seeds that file (#41 migrated the
  * four densest MVG pages; #100 migrated the remaining eight MVG pages
- * and removed their entries). A stale entry — a
+ * and removed their entries; #101 migrated the five nonlinear-
+ * optimization pages and removed theirs). A stale entry — a
  * file that no longer exists or no longer contains an executable hit —
  * fails the check, so the allowlist cannot rot into a blanket exemption.
  *
@@ -65,12 +66,9 @@ const ALLOWLIST = {
   // the remaining eight (beyond, epipolar, factorization, homography,
   // self-calibration, sfm, triangulation, trifocal), removing their
   // entries. No MVG entries remain.
-  // Legacy nonlinear-optimization pages: same inline-only shape.
-  "vision/nonlinear-optimization/3d-rotations/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/gradient-descent/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/pose-graph/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/rotations/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
-  "vision/nonlinear-optimization/slam/index.html": "legacy NLO page, seeded-RNG migration tracked separately",
+  // No nonlinear-optimization entries remain: #101 migrated all five
+  // (3d-rotations, gradient-descent, pose-graph, rotations, slam) and
+  // removed their entries.
   // Older llm-training pages predate the kit's seeded-RNG discipline and
   // use window.LLMG, not window.Guide; allowlisted here by #10 rather
   // than migrated opportunistically in the same change.
