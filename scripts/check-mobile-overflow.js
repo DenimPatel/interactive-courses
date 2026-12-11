@@ -45,15 +45,18 @@
  *   1  `_site` missing, Playwright unresolvable, no page matched, or the
  *      overflow report list is non-empty;
  *   0  every collected page measured at scrollWidth <= 390.
- * A page that cannot be measured (navigation failure) is listed in the
+ * A page that cannot be measured (navigation failure) is retried once on a
+ * fresh page/context; only if the retry also fails is it listed in the
  * report as unmeasurable rather than silently passed — fail closed — so
- * exit 1 iff the report list is non-empty.
+ * exit 1 iff the report list is non-empty. Retries never mask a real
+ * overflow: a successfully measured page over 390px is reported as-is.
  *
  * Environment:
  *   PLAYWRIGHT_BROWSERS_PATH  browser install root (default: the Playwright cache)
  *   OVERFLOW_CHANNEL          force a launch channel, e.g. "chrome" or "chromium"
  *   OVERFLOW_HEADLESS=0       run headed (defaults to headless)
- *   OVERFLOW_TIMEOUT_MS       per-page navigation timeout (default 20000) */
+ *   OVERFLOW_TIMEOUT_MS       per-page navigation timeout (default 30000;
+ *                             failed navigations retry once — see above) */
 'use strict';
 
 const fs = require('fs');
@@ -63,7 +66,8 @@ const http = require('http');
 const ROOT = path.join(__dirname, '..');
 const SITE = path.join(ROOT, '_site');
 const PREFIX = (process.argv[2] || '').replace(/^\/+|\/+$/g, '');
-const TIMEOUT = parseInt(process.env.OVERFLOW_TIMEOUT_MS || '20000', 10);
+const TIMEOUT = parseInt(process.env.OVERFLOW_TIMEOUT_MS || '30000', 10);
+const NAV_RETRIES = 1; // extra attempts per page on navigation/measure failure
 const VIEWPORT = { width: 390, height: 844 };
 
 // ---------------------------------------------------------------------------
@@ -218,16 +222,28 @@ function measureOverflow() {
   let checked = 0;
   for (const rel of pages) {
     const url = baseUrl + rel;
-    const context = await browser.newContext({ viewport: VIEWPORT });
-    const page = await context.newPage();
     let m = null;
     let navError = null;
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
-      await page.waitForTimeout(500); // let the first frame + deferred layout settle
-      m = await page.evaluate(measureOverflow);
-    } catch (e) {
-      navError = e.message.split('\n')[0];
+    // Retry once on a fresh page/context: a transient navigation timeout or
+    // measure failure under load must not red the gate, but a page that
+    // fails both attempts stays unmeasurable (fail closed). A successful
+    // measurement is never retried — a real overflow is reported as-is.
+    for (let attempt = 0; attempt <= NAV_RETRIES && !m; attempt++) {
+      const context = await browser.newContext({ viewport: VIEWPORT });
+      const page = await context.newPage();
+      try {
+        await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
+        await page.waitForTimeout(500); // let the first frame + deferred layout settle
+        m = await page.evaluate(measureOverflow);
+        navError = null;
+      } catch (e) {
+        navError = e.message.split('\n')[0];
+      } finally {
+        await context.close();
+      }
+      if (navError && attempt < NAV_RETRIES) {
+        console.error('  RETRY ' + rel + '  (attempt ' + (attempt + 1) + ' failed: ' + navError + ')');
+      }
     }
     checked++;
     if (navError) {
@@ -243,7 +259,6 @@ function measureOverflow() {
     } else {
       console.log('  ok   ' + rel + '  (scrollWidth=' + m.docWidth + ')');
     }
-    await context.close();
   }
 
   await browser.close();
