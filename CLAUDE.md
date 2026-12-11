@@ -303,13 +303,16 @@ theme.
 
 `scripts/` holds the numerics tests (`check-*-viz.js`, `check-llm-app-sim.js`), which load
 the domain layer into a Node sandbox and execute it, asserting on the computed values (not
-on the source text). Of the theme-layer checks, `check-inline-scripts.js` and
-`check-mobile-overflow.js` run against the built site (`_site`);
-`check-stylesheet-order.js` and `inject-skip-target.js` read the source pages:
+on the source text). Of the theme-layer checks, `check-inline-scripts.js`,
+`check-transfer-size.js` and `check-mobile-overflow.js` run against the built site
+(`_site`); `check-stylesheet-order.js` and `inject-skip-target.js` read the
+source pages:
 
 - `check-inline-scripts.js` — compiles every inline `<script>` the way a browser does. A
   top-level `return` is legal in CJS and fatal in a browser, so a boot script missing its
   IIFE opener is discarded in full, silently, on every page.
+- `check-transfer-size.js` — per-page transfer budget (html + unique local CSS/JS)
+  against the median/max thresholds in its header (#97 core step in `check-all.sh`).
 - `check-stylesheet-order.js` — the link order above.
 - `inject-skip-target.js` — every content page's `<main>` needs `id="main"`, which is the
   skip link's target. A page without it gets a skip link that moves focus nowhere.

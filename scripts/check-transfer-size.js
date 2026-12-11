@@ -85,7 +85,15 @@
  * bd4d8b3, in exact bytes, rounded to whole bytes:
  *
  *   median 408,522 B (398.9 KiB over 303 content pages, 36 stubs excluded)
- *   max    475,740 B (464.6 KiB; math/probability-in-action/probabilistic-ml)
+ *   max    475,823 B (464.7 KiB; math/probability-in-action/probabilistic-ml)
+ *
+ * Max re-baseline (#97, 2026-12-11 at e1ce497 + trim, fresh build): the
+ * +183 B from #91's containment on probabilistic-ml (126 B comment +
+ * 57 B `.g-math.g-katex,.g-table-wrap{position:relative}` rule) was first
+ * trimmed (comment shortened to one line, -100 B: 475,923 -> 475,823 B);
+ * the residual +83 B over the #93 max (475,740 B) is absorbed into the
+ * max threshold above per the #97 trim-first decision. Median unchanged
+ * (408,522 B exact).
  *
  * GUARD: raising these thresholds without a fresh measured, per-page
  * attributed diff (built-site delta vs the prior baseline, with every
@@ -103,11 +111,12 @@
 const fs = require("fs");
 const path = require("path");
 
-// Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Exact bytes.
+// Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Max updated
+// at e1ce497 + trim, 2026-12-11 (#97; see header). Exact bytes.
 // Raising these requires a fresh measured, per-page attributed diff —
 // do not raise blindly (see header GUARD).
 const THRESHOLD_MEDIAN_BYTES = 408522; // 398.9 KiB
-const THRESHOLD_MAX_BYTES = 475740; //    464.6 KiB
+const THRESHOLD_MAX_BYTES = 475823; //    464.7 KiB
 
 const BASEURL = "/interactive-courses/";
 const root = path.resolve(process.argv[2] || "_site");
@@ -230,5 +239,5 @@ if (failed) {
   console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at bd4d8b3 baseline (408522 B / 475740 B)");
+console.log("RESULT: PASS — median and max within budget at bd4d8b3/#97 baseline (408522 B / 475823 B)");
 process.exit(0);

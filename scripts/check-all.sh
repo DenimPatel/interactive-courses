@@ -16,12 +16,13 @@
 # check-calc-viz, check-serving-sim, check-prob-viz, check-linalg-viz),
 # a Jekyll build only if _site is absent or stale (any Jekyll input newer
 # than _site/index.html), check-inline-scripts against _site,
-# check-mobile-overflow (real browser, 390px viewport — a core step since
-# #96, unlike the opt-in smoke test below), check-stylesheet-order,
-# check-no-external-links, check-no-math-random, check-quiz-correct,
-# inject-skip-target --check, inject-theme-head --check, and — only behind
-# --smoke — smoke-guides. No check is skipped, every constituent runs
-# exactly as documented in CLAUDE.md/README.md.
+# check-transfer-size against _site, check-mobile-overflow (real browser,
+# 390px viewport — a core step since #96, unlike the opt-in smoke test
+# below), check-stylesheet-order,
+# check-no-external-links, check-no-math-random,
+# check-quiz-correct, inject-skip-target --check, inject-theme-head
+# --check, and — only behind --smoke — smoke-guides. No check is skipped,
+# every constituent runs exactly as documented in CLAUDE.md/README.md.
 #
 # check-mobile-overflow needs Playwright + a browser install, like the
 # smoke test, but it is NOT behind --smoke (#96): the issue's criterion is
@@ -123,6 +124,12 @@ else
 fi
 
 run_check "check-inline-scripts" node scripts/check-inline-scripts.js _site
+
+# Per-page transfer-size budget (#97): html + unique local CSS/JS per page
+# against the median/max thresholds in check-transfer-size.js. Core step
+# (after the build, unconditional) — the #93 thresholds pass as re-baselined
+# for #91's containment rule (see the script header).
+run_check "check-transfer-size" node scripts/check-transfer-size.js _site
 
 # Mobile horizontal-overflow sweep (#96): loads every built page at a
 # 390px viewport and fails on any page whose document scrollWidth exceeds
