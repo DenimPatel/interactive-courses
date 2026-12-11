@@ -95,6 +95,16 @@
  * max threshold above per the #97 trim-first decision. Median unchanged
  * (408,522 B exact).
  *
+ * Re-baseline (#121, 2026-12-11 at a2161b0 + guide-plot3d keyboard trim,
+ * fresh build): guide-plot3d.js grew 10,037 -> 12,051 B (+2,014 B net
+ * after maximal trim from +4,853 B; logic unchanged) for Tab-focusable
+ * Plotly divs + relayout keyboard orbit. Every GuidePlot3D page carries
+ * the full asset, so median 408,522 -> 408,696 B (+174 B) and max
+ * (probabilistic-ml) 475,823 -> 477,837 B (+2,014 B, exactly the asset
+ * delta; mcmc 476,900 B also over old max). No other page grew. Both
+ * thresholds absorbed to the fresh exact values per trim-first decision
+ * (trim recovered 2,839 B of comments; residual is feature code).
+ *
  * GUARD: raising these thresholds without a fresh measured, per-page
  * attributed diff (built-site delta vs the prior baseline, with every
  * >5 KiB page explained) weakens the guard — do not raise blindly.
@@ -112,11 +122,12 @@ const fs = require("fs");
 const path = require("path");
 
 // Fresh measurement at bd4d8b3, 2026-12-10 (#93; see header). Max updated
-// at e1ce497 + trim, 2026-12-11 (#97; see header). Exact bytes.
+// at e1ce497 + trim, 2026-12-11 (#97; see header). Median+max updated
+// at a2161b0 + trim, 2026-12-11 (#121; see header). Exact bytes.
 // Raising these requires a fresh measured, per-page attributed diff —
 // do not raise blindly (see header GUARD).
-const THRESHOLD_MEDIAN_BYTES = 408522; // 398.9 KiB
-const THRESHOLD_MAX_BYTES = 475823; //    464.7 KiB
+const THRESHOLD_MEDIAN_BYTES = 408696; // 399.1 KiB
+const THRESHOLD_MAX_BYTES = 477837; //    466.6 KiB
 
 const BASEURL = "/interactive-courses/";
 const root = path.resolve(process.argv[2] || "_site");
@@ -239,5 +250,5 @@ if (failed) {
   console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at bd4d8b3/#97 baseline (408522 B / 475823 B)");
+console.log("RESULT: PASS — median and max within budget at a2161b0/#121 baseline (408696 B / 477837 B)");
 process.exit(0);

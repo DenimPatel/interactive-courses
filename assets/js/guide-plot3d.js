@@ -8,15 +8,9 @@
  * window.GuidePlot3D instead.
  * Load after Plotly and before any page-specific <script>.
  *
- * Keyboard (#99, verified 2026-12-10 on math/linear-algebra/rotations #rot-plot with
- * Playwright/Chromium): Plotly's native arrow-key orbit works once the plot has been
- * clicked/interacted with (render hash changes on ArrowRight/ArrowUp), and mouse-drag
- * orbit works as before. But the Plotly div is NOT Tab-reachable — it carries no
- * tabindex and has no focusable descendant, so a keyboard-only reader cannot get
- * there to start orbiting. That gap is Plotly's, not this kit's; making the div
- * focusable would need a page-level tabindex + focus call. Follow-up, not done here:
- * give plot divs tabindex=0 (or a labelled focus target) so Tab reaches them and the
- * native orbit is keyboard-discoverable. No orbit is reimplemented here. */
+ * Keyboard (#99, #121): Plotly has no arrow orbit, so makeFocusable()
+ * gives .g-plot3d divs tabindex/role/aria-label; arrows orbit the eye
+ * via Plotly.relayout (drag parity, polar clamped). focusable===false opts out. */
 (function (global) {
   "use strict";
 
@@ -146,6 +140,59 @@
     };
   }
 
+  // Keyboard orbit (#121) — see header.
+  var DEFAULT_FOCUS_LABEL = '3D view — arrow keys orbit';
+  var ORBIT_STEP = 0.12;
+  var POLAR_MIN = 0.08, POLAR_MAX = Math.PI - 0.08;
+  function orbitEye(eye, dAz, dPolar) {
+    var r = Math.sqrt(eye.x * eye.x + eye.y * eye.y + eye.z * eye.z) || 1;
+    var az = Math.atan2(eye.y, eye.x) + dAz;
+    var polar = Math.acos(Math.max(-1, Math.min(1, eye.z / r))) + dPolar;
+    polar = Math.max(POLAR_MIN, Math.min(POLAR_MAX, polar));
+    var sp = Math.sin(polar);
+    return { x: r * sp * Math.cos(az), y: r * sp * Math.sin(az), z: r * Math.cos(polar) };
+  }
+  function bindOrbitKeys(div) {
+    if (div.__gplot3dKeys) return;
+    div.__gplot3dKeys = true;
+    div.addEventListener('keydown', function (ev) {
+      var dAz = 0, dPolar = 0;
+      if (ev.key === 'ArrowRight') dAz = -ORBIT_STEP;
+      else if (ev.key === 'ArrowLeft') dAz = ORBIT_STEP;
+      else if (ev.key === 'ArrowDown') dPolar = ORBIT_STEP;
+      else if (ev.key === 'ArrowUp') dPolar = -ORBIT_STEP;
+      else return;
+      var P = global.Plotly, gd = div;
+      var full = gd._fullLayout && gd._fullLayout.scene && gd._fullLayout.scene.camera;
+      var eye = (full && full.eye) || (gd.layout && gd.layout.scene && gd.layout.scene.camera && gd.layout.scene.camera.eye);
+      if (!P || typeof P.relayout !== 'function' || !eye) return;
+      ev.preventDefault();
+      P.relayout(gd, { 'scene.camera.eye': orbitEye(eye, dAz, dPolar) });
+    });
+  }
+  function makeFocusable(div, opts) {
+    opts = opts || {};
+    if (!div || typeof div.setAttribute !== 'function') return div;
+    if (opts.focusable === false) return div;
+    if (!div.getAttribute('tabindex')) div.setAttribute('tabindex', '0');
+    if (!div.getAttribute('role')) div.setAttribute('role', 'application');
+    if (!div.getAttribute('aria-label') && !div.getAttribute('aria-labelledby')) {
+      div.setAttribute('aria-label', opts.ariaLabel || DEFAULT_FOCUS_LABEL);
+    }
+    if (typeof div.addEventListener === 'function') bindOrbitKeys(div);
+    return div;
+  }
+
+  function focusExistingPlots() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    var divs = document.querySelectorAll('.g-plot3d');
+    for (var i = 0; i < divs.length; i++) makeFocusable(divs[i]);
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState !== 'loading') focusExistingPlots();
+    else document.addEventListener('DOMContentLoaded', focusExistingPlots, false);
+  }
+
   // Repaint a Plotly scene when the theme or the reader's preferences change.
   //
   // A canvas can be repainted because the kit owns a repaint function for it. A
@@ -172,6 +219,7 @@
       if (!P) return;
       if (typeof P.react === 'function') P.react(div, getTraces(), getLayout(), opts.plotly || {});
       else if (typeof P.newPlot === 'function') P.newPlot(div, getTraces(), getLayout(), opts.plotly || {});
+      makeFocusable(div, opts);
     }
     if (global.Guide && global.Guide.onTheme) return global.Guide.onTheme(repaint);
     if (typeof document !== 'undefined') {
@@ -184,6 +232,7 @@
   global.GuidePlot3D = {
     CUBE_VERTS: CUBE_VERTS, CUBE_EDGES: CUBE_EDGES,
     cubeLineTrace: cubeLineTrace, cameraFrustumTrace: cameraFrustumTrace,
-    cameraCenterTrace: cameraCenterTrace, baseLayout: baseLayout, bindScene: bindScene
+    cameraCenterTrace: cameraCenterTrace, baseLayout: baseLayout, bindScene: bindScene,
+    makeFocusable: makeFocusable
   };
 })(typeof window !== 'undefined' ? window : this);
