@@ -62,6 +62,82 @@ jobs:
       - name: Run local Node guards (scripts/check-all.sh)
         run: bash scripts/check-all.sh
 
+  # Browser smoke canary (#98): runs scripts/smoke-guides.js — which fails a
+  # page on any console/page error or blank (uniform) canvas — on a fixed,
+  # enumerated prefix set, one real-canvas part per series (16 series). The
+  # script takes a single PREFIX argument, so the run step loops over the
+  # list below; every prefix must exit 0 (a typo'd prefix matches no page and
+  # the script exits 1, so a renamed part fails loudly rather than silently
+  # dropping out of the canary). Self-contained (own checkout/build) so it
+  # runs in parallel with `build` and needs no artifact plumbing; the
+  # duplication of the build steps is accepted per #98. Skipped on schedule
+  # (the weekly external-links job owns that trigger); push/PR/workflow_dispatch
+  # behavior and the top-level `permissions: contents: read` are unchanged.
+  # SMOKE_CDN_OK is deliberately NOT set: jsDelivr failures must fail the
+  # canary (CDNs are reachable from GitHub runners), never pass silently.
+  # Enumerated canary prefixes (one per series):
+  #   ai/llm-serving/hardware            ai/llm-training/tokens
+  #   ai/building-with-llms/sampling     ai/agents-in-action/frontier
+  #   ai/generative-media/forward-process  ai/multimodal/vit
+  #   vision/multi-view-geometry/triangulation  vision/nonlinear-optimization/slam
+  #   vision/lie-theory/exp-log-so3      math/linear-algebra/vectors
+  #   math/calculus/gradient             math/probability/what-is-probability
+  #   math/statistics/mcmc               math/calculus-in-motion/vector-fields
+  #   math/probability-in-action/kalman  vision/guide-kit-demo/bar-chart
+  smoke-canary:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.1'
+          bundler-cache: true
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Build site
+        run: bundle exec jekyll build --safe --trace
+
+      # Mirror the `build` job's pinned Playwright install (#96): global pin +
+      # `npx ... install chromium --with-deps`. smoke-guides.js resolves
+      # Playwright from NODE_PATH (in addition to the npx cache), so point it
+      # at the global root where the pin was installed.
+      - name: Install Playwright (smoke canary)
+        run: |
+          npm install -g playwright@1.49.1
+          npx -y playwright@1.49.1 install chromium --with-deps
+
+      - name: Run smoke canary (scripts/smoke-guides.js)
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          for prefix in \
+            ai/llm-serving/hardware \
+            ai/llm-training/tokens \
+            ai/building-with-llms/sampling \
+            ai/agents-in-action/frontier \
+            ai/generative-media/forward-process \
+            ai/multimodal/vit \
+            vision/multi-view-geometry/triangulation \
+            vision/nonlinear-optimization/slam \
+            vision/lie-theory/exp-log-so3 \
+            math/linear-algebra/vectors \
+            math/calculus/gradient \
+            math/probability/what-is-probability \
+            math/statistics/mcmc \
+            math/calculus-in-motion/vector-fields \
+            math/probability-in-action/kalman \
+            vision/guide-kit-demo/bar-chart; do
+            echo "== smoke canary: $prefix"
+            node scripts/smoke-guides.js "$prefix"
+          done
+
   # Weekly external citation-link check (#59): surfaces link rot without
   # gating pushes/PRs. Runs only on schedule events, so push/PR runs are
   # unchanged in duration and behaviour (this job is skipped). The shared
