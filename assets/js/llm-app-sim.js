@@ -558,7 +558,6 @@
     var seed = opts.seed == null ? 4 : opts.seed;
     var km = kmeans(points, nlist, seed, 14);
     var levels = Math.pow(2, nbits);
-    var dims = m;
     // Per-list, per-subquantizer scalar codebooks over the residuals.
     var lists = [];
     for (var l = 0; l < nlist; l++) lists.push([]);

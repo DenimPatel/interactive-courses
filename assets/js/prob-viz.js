@@ -12,7 +12,6 @@
   // every mark this file draws — series palette and chart type sizes included.
   function colors() { return G().themeColors(); }
 
-  var LOG_SQRT_2PI = 0.5 * Math.log(2 * Math.PI);
   var SQRT2PI = Math.sqrt(2 * Math.PI);
 
   // =========================================================================

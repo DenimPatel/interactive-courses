@@ -56,7 +56,7 @@
  *         assets/js/serving-sim.js:435-441  v('--…', '#…') fallback args
  *         assets/js/preferences.js:50   THEME_COLOR {light,dark}
  *         _includes/theme-boot.html:40  THEME_COLOR {light,dark} (same pair)
- *         assets/js/lie-viz.js:789      { text: '#0c1118' } no-Guide fallback
+ *         assets/js/lie-viz.js:787      { text: '#0c1118' } no-Guide fallback
  *       Adding a constant here means it is a palette fallback table, not
  *       paint: route it through a __||__ token read or a variable, never
  *       assign the literal to fillStyle/strokeStyle/shadowColor.
@@ -119,7 +119,7 @@ const ENUMERATED = {
   "assets/js/serving-sim.js": [435, 436, 437, 438, 439, 440, 441],
   "assets/js/preferences.js": [50],
   "_includes/theme-boot.html": [40],
-  "assets/js/lie-viz.js": [789],
+  "assets/js/lie-viz.js": [787],
   "_layouts/redirect.html": [39, 41, 43, 44],
 };
 
