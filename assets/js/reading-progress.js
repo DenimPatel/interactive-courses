@@ -1,8 +1,9 @@
-/* reading-progress.js (#178). Store: localStorage["ic:reading:v1"] =
-   { v:1, last:"<permalink>", visited:{ "<permalink>":{ts:<ms>,frac:0..1} } }
-   #178 sole writer of last/visited; #179 adds frac (starts 0); #189/#190 read.
-   Records only on a series part (ribbon pill aria-current="page"); hubs/home/404
-   never set last. Hrefs keep the baseurl. Defensive: try/catch, corrupt forgotten. */
+/* reading-progress.js (#178+#179). Store: ["ic:reading:v1"]={v:1,last,visited:{p:{ts,frac}}}.
+   #178 records visited/last; #179 writes frac throttled ~1/s (+scrollend/hidden/pagehide,
+   never per-event), restores frac*maxScroll on revisit unless #fragment wins, sets
+   history.scrollRestoration='manual', drives the nav bar + sr "x% through this part".
+   frac=scrollY/(docH-vpH) clamped 0..1; range<=0 at top=0 else 1, never restores.
+   Parts only (ribbon aria-current); hubs/home/404 never set last. Storage guarded. */
 (function (window, document) {
  'use strict';
  var KEY = 'ic:reading:v1';
@@ -22,14 +23,32 @@
  });
  return s;
  }
+ function save(s){
+ try { window.localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
+ }
  function record(p){
  if (typeof p !== 'string' || !p) return;
  var s = load(), prev = s.visited[p];
  s.visited[p] = { ts: Date.now(), frac: prev ? prev.frac : 0 };
  s.last = p;
- try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+ save(s);
  }
- window.ICReading = { KEY: KEY, load: load, record: record };
+ function setFrac(p, f){
+ if (typeof p !== 'string' || !p || typeof f !== 'number' || !isFinite(f)) return;
+ var s = load(), e = s.visited[p], v = Math.min(1, Math.max(0, f));
+ if (!e) { s.visited[p] = { ts: Date.now(), frac: v }; }
+ else if (e.frac !== v) e.frac = v;
+ else return;
+ save(s);
+ }
+ window.ICReading = { KEY: KEY, load: load, record: record, setFrac: setFrac };
+ function progress(){
+ var el = document.documentElement;
+ var max = (el.scrollHeight || document.body.scrollHeight) - window.innerHeight;
+ var y = window.scrollY || el.scrollTop || 0;
+ if (max <= 0) return y > 0 ? 1 : 0;
+ return Math.min(1, Math.max(0, y / max));
+ }
  function init(){
  var m = document.querySelector('#series-nav-list a[aria-current="page"]');
  if (m && m.getAttribute('data-part-title') && m.getAttribute('href')) record(m.getAttribute('href'));
@@ -57,6 +76,66 @@
  a.appendChild(tag);
  });
  }
+ var fill = document.getElementById('ic-progress-fill');
+ var sr = document.getElementById('ic-progress-text');
+ var part = null;
+ var plink = document.querySelector('#series-nav-list a[aria-current="page"]');
+ if (plink && plink.getAttribute('data-part-title')) part = plink.getAttribute('href');
+ var ticking = false, lastWrite = 0, dirty = false, timer = null, lastPct = -1;
+ function paint(writeSr){
+ var f = progress(), pct = Math.round(f * 100);
+ if (fill) fill.style.width = pct + '%';
+ if (writeSr && sr && pct !== lastPct) { sr.textContent = pct + '% through this part'; lastPct = pct; }
+ return f;
+ }
+ function write(f){
+ if (part) setFrac(part, f);
+ lastWrite = Date.now();
+ paint(true);
+ }
+ function flush(){
+ ticking = false;
+ var f = progress();
+ if (fill) fill.style.width = Math.round(f * 100) + '%';
+ if (!part) return;
+ if (dirty) {
+ dirty = false;
+ if (Date.now() - lastWrite >= 1000) { write(f); return; }
+ if (!timer) timer = window.setTimeout(function () { timer = null; write(progress()); }, 1000 - (Date.now() - lastWrite));
+ }
+ }
+ function onScroll(){
+ if (!fill && !sr && !part) return;
+ dirty = true;
+ if (!ticking) { ticking = true; window.requestAnimationFrame(flush); }
+ }
+ window.addEventListener('scroll', onScroll, { passive: true });
+ function onDone(){
+ if (timer) { window.clearTimeout(timer); timer = null; }
+ if (part) { var f = progress(); if (fill) fill.style.width = Math.round(f * 100) + '%'; write(f); }
+ else paint(true);
+ }
+ document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') onDone(); });
+ window.addEventListener('pagehide', onDone);
+ if ('onscrollend' in window) window.addEventListener('scrollend', onDone);
+ window.addEventListener('resize', onScroll);
+ if (part && !window.location.hash && 'scrollRestoration' in history) {
+ try { history.scrollRestoration = 'manual'; } catch (e) {}
+ var stored = load().visited[part];
+ if (stored && stored.frac > 0) {
+ var cap = function () {
+ var el = document.documentElement;
+ var max = (el.scrollHeight || document.body.scrollHeight) - window.innerHeight;
+ if (max > 0) {
+ var want = Math.min(1, Math.max(0, stored.frac)) * max;
+ if (Math.abs((window.scrollY || 0) - want) > 2) window.scrollTo({ top: want, left: 0, behavior: 'instant' });
+ }
+ };
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cap);
+ else cap();
+ }
+ }
+ paint(true);
  }
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
  else init();
