@@ -107,7 +107,9 @@ it is not opt-in — `node scripts/check-mobile-overflow.js [prefix]` runs it
 standalone.
 
 The rendered-page smoke test loads every built guide in a real browser and fails on
-console errors and blank canvases. It is a local dev aid, not part of CI:
+console errors and blank canvases. In CI the `smoke-canary` job
+(`.github/workflows/ci.yml`) runs it on 16 fixed prefixes (one real-canvas part
+per series); the full run remains a local dev aid:
 
 ```bash
 node scripts/smoke-guides.js                 # every guide page
