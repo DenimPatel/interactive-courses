@@ -18,7 +18,9 @@
 # than _site/index.html), check-inline-scripts against _site,
 # check-search-index against _site (built index urls = _data permalinks,
 # #237), check-reading-progress (#239: ic:reading:v1 store shape /
-# defensive load — Node sandbox, no _site dependency), check-print
+# defensive load — Node sandbox, no _site dependency),
+# build-multimodal-embeddings --check (#240 freshness guard: committed
+# assets/data/multimodal-embeddings.json byte-matches regeneration), check-print
 # (#238: print-media smoke on 3 sampled pages — RED until #183 lands),
 # check-transfer-size
 # against _site, check-mobile-overflow (real browser,
@@ -38,6 +40,10 @@
 # All checks run even after a failure, each printing its own PASS/FAIL
 # line with timing, followed by a summary table. Exits 1 if any constituent
 # exited non-zero, 0 only if every check passed (2 on usage error).
+#
+# Deliberate NON-gate (#240): scripts/check-citation-hosts.js is an
+# info-only citation-host inventory that always exits 0 by design (see
+# its header); it is intentionally NOT wired as a check-all step.
 
 set -uo pipefail
 
@@ -139,6 +145,12 @@ run_check "check-search-index" node scripts/check-search-index.js _site
 # load (corrupt/missing/quota-throw → empty, never a crash) exercised in a
 # Node sandbox against reading-progress.js. No _site dependency.
 run_check "check-reading-progress" node scripts/check-reading-progress.js
+
+# Multimodal-embeddings freshness guard (#240): committed
+# assets/data/multimodal-embeddings.json must byte-match a fresh
+# regeneration (build-multimodal-embeddings.js --check writes nothing,
+# exits 1 naming the file on mismatch). Node sandbox, no _site dep.
+run_check "build-multimodal-embeddings --check" node scripts/build-multimodal-embeddings.js --check
 
 # Print-media smoke (#238): sampled pages (guide-kit + llm-training +
 # legacy MVG) under print emulation — c1 chrome/controls hidden, c2 quiz
