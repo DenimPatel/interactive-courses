@@ -64,76 +64,40 @@
   var CORE = {
     /* accent */
     "#2b5fff": "--c-accent",        /* the old blue           */
-    "#2b5bff": "--c-accent",
     "#0b3cd0": "--c-accent-ink",     /* a pressed / hovered step */
     "#5d85fd": "--c-accent-300",
     "#93aefe": "--c-accent-200",
-    "#eaf0ff": "--c-accent-100",
     /* second series hue */
     "#d6006c": "--c-accent-2",       /* the old crimson        */
     "#d6336c": "--c-accent-2",
     /* ink */
-    "#201e1d": "--c-fg",             /* the old near-black text */
     "#2b2b2b": "--c-fg",
     /* canvas and surfaces */
-    "#fbfaf7": "--c-bg",             /* the old warm page      */
-    "#fbfaf9": "--c-bg",
-    "#f2f5fa": "--c-surface-2",      /* the old card tint      */
     "#e7e2d9": "--c-surface-2",
     "#e8f4f8": "--c-surface-2",
     "#ffffff": "--c-surface",        /* a plate / a fill       */
     "#fff":    "--c-surface",
     /* rules and structure */
-    "#e2ded6": "--c-border",
     "#9b9797": "--c-fg-subtle",      /* the old mid grey       */
     "#9a9a9a": "--c-fg-subtle",
-    "#9aa4ab": "--c-fg-subtle",
     "#8a8a8a": "--c-fg-muted",
-    "#6b6963": "--c-fg-muted",
-    "#4a545b": "--c-fg-muted",
     /* The old scheme's second set of light steps. A page that kept a bare
        literal from one of these stayed visibly light in dark mode, which is the
        whole failure this bridge exists to remove — so they are mapped rather
        than left for a per-page decision. */
-    "#e2ddd4": "--c-surface-2",
-    "#e9e5df": "--c-surface-2",
-    "#eeeae2": "--c-surface-2",
-    "#f2efe9": "--c-surface-2",
-    "#dbe9f0": "--c-surface-2",
-    "#eef3f6": "--c-surface-2",
-    "#e7ebee": "--c-surface-2",
-    "#eef1f3": "--c-surface-2",
     /* Faint cell fills and hairlines: a border step, not a surface step. */
-    "#ccc": "--c-border-strong",
-    "#ddd": "--c-border-strong",
-    "#dddddd": "--c-border-strong",
-    "#e9e9e9": "--c-border-strong",
-    "#cdd5da": "--c-border-strong",
-    "#999": "--c-fg-subtle",
     /* A dark teal used as ink rather than as a fill. */
-    "#08343f": "--c-accent-2-ink",
     /* Near-black used as a plot marker. Unmapped, it stays near-black in dark
        mode and vanishes into the canvas — a marker you cannot see is worse
        than a marker in the wrong colour. */
-    "#111111": "--c-fg",
-    "#1c1c1c": "--c-fg",
-    "#2a2826": "--c-fg",
-    "#555555": "--c-fg-muted",
     /* Deep saturated ramp ends, all of which were the "high" end of a
        sequential heatmap and therefore invisible against a dark canvas. They
        are the accent and the second series slot, not new colours: a ramp end
        that is a fixed hue cannot follow the theme, which is the whole defect
        these are here to fix. */
-    "#1432a0": "--c-accent-ink",
-    "#3c1496": "--c-accent-2",
-    "#c82878": "--c-accent-2",
-    "#00789c": "--c-accent-2",
-    "#006e96": "--c-accent-2",
     /* Gear tints and step-list washes. The first of each pair is already
        mapped to a surface step, so leaving its partner alone made the two
        halves of one illustration disagree in dark mode. */
-    "#fce8f1": "--c-surface-2",
-    "#e8f5fa": "--c-surface-2"
   };
 
   /* --- Tier 2: status. Meaning is semantic, so the target is semantic.
@@ -145,14 +109,8 @@
     "#1a7a3a": "--c-ok",
     "#2a9d5c": "--c-ok",
     "#2f7d32": "--c-ok",
-    "#127919": "--c-ok",
     "#1f7a3d": "--c-ok",
     "#3aa66a": "--c-ok",
-    "#2a9d3f": "--c-ok",   /* a near-duplicate of #2a9d5c on the triangulation
-                             pages, where it is always the green half of a
-                             green/red pair; leaving it behind meant the red
-                             half migrated and the green half did not, which
-                             is worse than either */
     "#5f8a3a": "--c-ok",
     "#c23b3b": "--c-bad",
     "#c83232": "--c-bad",
@@ -160,8 +118,7 @@
     "#b0552d": "--c-bad",
     "#a15c00": "--c-warn",
     "#e08a1e": "--c-warn",
-    "#c98a00": "--c-warn",
-    "#efb23c": "--c-warn"
+    "#c98a00": "--c-warn"
   };
 
   /* --- Tier 3: categorical series colours.
@@ -173,8 +130,7 @@
     "#c9a227": "--chart-series-3",  /* gold   -> amber slot  */
     "#7a5c9e": "--chart-series-4",  /* purple -> violet slot  */
     "#5b2d7a": "--chart-series-4",
-    "#8a5cff": "--chart-series-4",
-    "#128161": "--chart-series-2"   /* teal   -> teal slot, already */
+    "#8a5cff": "--chart-series-4"
   };
 
   var MAP = {};

@@ -285,14 +285,6 @@
     return Math.exp((k - 1) * Math.log(x) - x / 2 - k * Math.LN2 - lgamma(k));
   }
   function chi2Cdf(x, df) { if (x <= 0) return 0; return incGamma(df / 2, x / 2); }
-  // Wilson–Hilferty bracketing, then bisection for exactness.
-  function chi2Quantile(p, df) {
-    var g = normQuantile(p);
-    var guess = df * Math.pow(1 - 2 / (9 * df) + g * Math.sqrt(2 / (9 * df)), 3);
-    var hi = Math.max(guess, df) + 10 * Math.sqrt(2 * df) + 100;
-    return bisectQuantile(function (x) { return chi2Cdf(x, df); }, p, 0, hi, 120);
-  }
-
   function fPdf(x, d1, d2) {
     if (x <= 0) return 0;
     return Math.exp(0.5 * (d1 * Math.log(d1) + d2 * Math.log(d2)) + (d1 / 2 - 1) * Math.log(x) -
