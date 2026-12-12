@@ -141,13 +141,15 @@
 
   function renderNumericQuestion(q, idx, pageId, badgeEl, total, existing) {
     var wrap = el('div', 'g-quiz-q');
-    wrap.appendChild(el('p', 'g-quiz-prompt', '<span class="g-quiz-qnum">' + (idx + 1) + '.</span> ' + q.prompt));
+    var prompt = el('p', 'g-quiz-prompt', '<span class="g-quiz-qnum">' + (idx + 1) + '.</span> ' + q.prompt);
+    wrap.appendChild(prompt);
     var row = el('div', 'g-quiz-numeric-row');
     var input = document.createElement('input');
     input.type = 'text';
     input.inputMode = 'decimal';
     input.autocomplete = 'off';
     input.placeholder = q.unit ? ('value in ' + q.unit) : 'value';
+    input.setAttribute('aria-label', prompt.textContent.trim() + (q.unit ? ' (' + q.unit + ')' : ''));
     var btnRow = el('div', 'g-btnrow');
     var btn = el('button', 'g-primary', 'Check answer');
     btn.type = 'button';
@@ -219,6 +221,19 @@
     });
 
     updateBadge(badgeEl, pageId, total);
+    var live = el('span', 'g-quiz-live');
+    live.setAttribute('aria-live', 'polite');
+    var reset = el('button', 'g-quiz-reset', 'Reset this quiz');
+    reset.type = 'button';
+    reset.addEventListener('click', function () {
+      var s = loadStore();
+      delete s.answers[pageId];
+      saveStore(s);
+      render(container, questions, pageId);
+      container.querySelector('.g-quiz-live').textContent = 'Quiz reset';
+    });
+    container.appendChild(reset);
+    container.appendChild(live);
   }
 
   function init(container, questions, pageId) {
