@@ -1,9 +1,9 @@
 /* share-state.js — opt-in shareable demo state (#184, lazy-loaded) +
- * § step anchors (#194). Kit-only: LLM-training pages load neither
- * guide-core.js nor this file, so their .llmt- steps (which also carry
- * .g-step) deliberately get no anchors.
+ * § step anchors (#194) + fullscreen demos (#193). Kit-only: LLM-training
+ * pages load neither guide-core.js nor this file, so their .llmt- steps
+ * (which also carry .g-step) deliberately get no anchors.
  *
- * window.GuideShare = { init(ids), copyLink(), stampAnchors() }
+ * window.GuideShare = { init(ids), copyLink(), stampAnchors(), fullscreen(el) }
  *
  * Loaded ONLY on pages that opt in (a deferred <script> tag in those
  * pages' markup); guide-core.js is deliberately untouched so pages that
@@ -50,6 +50,18 @@
  * API nor execCommand is available the default anchor behaviour is
  * left alone (href still carries the fragment). The anchor CSS is
  * injected from here so guide.css (kit-median page weight) is untouched.
+ *
+ * Fullscreen (#193): fullscreen(wrapOrButton) puts the nearest .g-demo
+ * (or a given element) into fullscreen via requestFullscreen; a page may
+ * instead put [data-fullscreen] on a demo's .g-demo/.g-canvas-wrap — on
+ * init() the file injects a keyboard-operable "Fullscreen" <button>
+ * (aria-label="Fullscreen") into that element. Unsupported browsers get
+ * no button and no errors. On fullscreenchange a window 'resize' event is
+ * dispatched and Guide.repaintAll() runs (when loaded) so setupCanvas's
+ * ResizeObserver / window-resize fallback resizes the canvas with HiDPI
+ * preserved; exit restores the prior size the same way. No fit-to-screen
+ * math here: callbacks that read setup.ctx must keep the Lesson guard
+ * (if (!setup) return;) — the synchronous first resize() is unchanged.
  */
 (function () {
   "use strict";
@@ -187,6 +199,67 @@
     });
   }
 
+  // Fullscreen (#193). Lives here (lazy) not in guide-core.js so
+  // guide.css/guide-core.js median bytes stay untouched (#232 headroom).
+  var FS_CSS =
+    ".g-demo:fullscreen,.g-canvas-wrap:fullscreen{background:var(--color-surface);}" +
+    ".g-demo:fullscreen .g-canvas-wrap canvas,.g-canvas-wrap:fullscreen canvas{" +
+    "max-width:100%;max-height:calc(100vh - 6rem);width:auto}" +
+    ".g-fs-btn{margin-top:var(--space-2,8px)}";
+
+  function fsSupported(el) {
+    return !!(el && typeof el.requestFullscreen === "function");
+  }
+
+  function findWrap(arg) {
+    var el = arg;
+    if (!el || typeof el !== "object") return null;
+    if (el.nodeType !== 1) return null;
+    if (el.classList && (el.classList.contains("g-demo") || el.classList.contains("g-canvas-wrap"))) return el;
+    var w = el.closest && el.closest(".g-demo, .g-canvas-wrap");
+    if (w) return w;
+    var d = el.querySelector && el.querySelector(".g-demo, .g-canvas-wrap");
+    return d || null;
+  }
+
+  function dispatchResize() {
+    window.dispatchEvent(new Event("resize"));
+    if (window.Guide && typeof window.Guide.repaintAll === "function") window.Guide.repaintAll();
+  }
+
+  function fullscreen(arg) {
+    var wrap = findWrap(arg);
+    if (!wrap || !fsSupported(wrap)) return false;
+    try {
+      var r = wrap.requestFullscreen();
+      if (r && typeof r.catch === "function") r.catch(function () { /* denied: no throw to page */ });
+    } catch (e) { return false; }
+    return true;
+  }
+
+  function bindFullscreen() {
+    var targets = document.querySelectorAll("[data-fullscreen]");
+    if (!targets.length) return;
+    var st = document.getElementById("g-fs-style");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "g-fs-style";
+      st.textContent = FS_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    Array.prototype.forEach.call(targets, function (wrap) {
+      if (!fsSupported(wrap)) return; // unsupported: no button, zero errors (#193)
+      if (wrap.querySelector(".g-fs-btn")) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "g-fs-btn";
+      btn.setAttribute("aria-label", "Fullscreen");
+      btn.textContent = "Fullscreen";
+      btn.addEventListener("click", function () { fullscreen(wrap); });
+      wrap.appendChild(btn);
+    });
+  }
+
   function init(ids) {
     els = [];
     (ids || []).forEach(function (id) {
@@ -214,11 +287,17 @@
       }
     }
 
+    bindFullscreen();
     var btns = document.querySelectorAll("[data-copy-link]");
     Array.prototype.forEach.call(btns, function (btn) {
       btn.addEventListener("click", function () { copyLink(); });
     });
   }
 
-  window.GuideShare = { init: init, copyLink: copyLink, stampAnchors: stampAnchors };
+  if (!window.__gsFsBound) {
+    window.__gsFsBound = true;
+    document.addEventListener("fullscreenchange", dispatchResize);
+  }
+
+  window.GuideShare = { init: init, copyLink: copyLink, stampAnchors: stampAnchors, fullscreen: fullscreen };
 })();
