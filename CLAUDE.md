@@ -66,6 +66,10 @@ node scripts/check-stats-viz.js        # statistics domain layer
 node scripts/check-genmedia-viz.js     # generative-media / multimodal domain layer
 node scripts/check-llm-app-sim.js      # LLM application simulator
 node scripts/check-lie-viz.js          # Lie groups domain layer (Exp/Log, Jacobians, adjoints)
+node scripts/check-calc-viz.js         # calculus domain layer
+node scripts/check-serving-sim.js      # LLM serving simulator
+node scripts/check-prob-viz.js         # probability domain layer
+node scripts/check-linalg-viz.js       # linear algebra domain layer
 ```
 
 `--safe` matches the GitHub Pages sandbox and rejects non-whitelisted plugins, so always
@@ -271,12 +275,13 @@ The rest of the layer, in the order it must be linked:
 | `assets/css/lie-guide.css` | the LIE series. |
 | `assets/css/chrome.css` | nav, settings dialog, mobile drawer. Last, so it beats `styles.css`. |
 
-`node scripts/check-stylesheet-order.js` enforces that order for heads that link the
-sheets directly (`--fix` repairs those). Heads composed from includes
-(`guide-head.html`, `llm-head.html`) are not yet covered by the checker — the composed-head
-expansion is tracked in #9 with page fixes in #77–#80 — because the two ends are
-load-bearing: tokens first or nothing can override them, chrome last or the nav has to
-fight `styles.css` with `!important`.
+`node scripts/check-stylesheet-order.js` enforces that order on direct
+links and on the effective order of include-composed heads
+(`guide-head.html`, `llm-head.html`) tree-wide (`--fix` repairs
+directly-linked heads and reports composed heads it cannot repair),
+because the two ends are load-bearing: tokens first or nothing can
+override them, chrome last or the nav has to fight `styles.css` with
+`!important`.
 
 ### Light and dark
 

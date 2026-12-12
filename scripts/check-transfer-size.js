@@ -128,7 +128,44 @@
  * THRESHOLD_MAX_BYTES; exit 0 otherwise. Fails closed (exit 1) when
  * _site is missing — build first.
  *
- * Usage: node scripts/check-transfer-size.js [dir]   (default: _site)
+ * HEADROOM WARN (#232). Every run prints headroom for median and max
+ * (threshold - measured, bytes and % of threshold). Below 5% headroom
+ * a WARN line is printed but exit stays 0 (report-only) unless a hard
+ * threshold is also exceeded; `--strict-headroom` promotes <5% to FAIL.
+ * At e44fe3a headroom is 3423 B on both (median 405374 B / 408797 B,
+ * max 474578 B / 478001 B, ~0.8%/0.7%) so the warn fires by default.
+ * Any new JS/CSS feature must state its byte size against this
+ * headroom first; if the combined delta would breach median/max,
+ * #233 lands before the breaching feature - never raise thresholds.
+ *
+ * PER-FEATURE SIZE MANIFEST (#232). `--manifest` prints one parseable
+ * line per locally-referenced CSS/JS asset any content page loads,
+ * `path bytes B  # referenced by N pages`, sorted by size desc - the
+ * per-feature manifest (stats move to stderr in this mode so stdout
+ * is the manifest; generate a baseline with `--manifest > file`).
+ * `--manifest <file>` compares built assets against such a file
+ * (`#` comments/blank lines ignored) and FAILS (exit 1) on an
+ * unmanifested asset (new file/rename: cite its feature bytes in the
+ * manifest first) or a size mismatch; a manifested asset no longer
+ * referenced warns only. Baseline allowances at e44fe3a (built B;
+ * add a row with the landed feature's measured size per landing):
+ *   assets/css/theme.css 56160 · assets/css/styles.css 46769
+ *   assets/css/guide.css 42075 · assets/css/chrome.css 36008
+ *   assets/css/llm-guide.css 27157 · assets/css/lie-guide.css 11774
+ *   assets/js/stats-viz.js 72264 · assets/js/llm-app-sim.js 54439
+ *   assets/js/prob-viz.js 53321 · assets/js/guide-core.js 49400
+ *   assets/js/lie-viz.js 44517 · assets/js/genmedia-viz.js 44167
+ *   assets/js/calc-viz.js 32218 · assets/js/linalg-viz.js 31191
+ *   assets/js/preferences.js 28725 · assets/js/diffusion-viz.js 28400
+ *   assets/js/serving-sim.js 20214 · assets/js/theme-tokens.js 14312
+ *   assets/js/guide-plot3d.js 12051 · assets/js/llm-guide.js 11192
+ *   assets/js/multimodal-viz.js 10796 · assets/js/guide-quiz.js 8599
+ *   assets/js/guide-math.js 6736 · assets/js/reveal.js 2324
+ *   Portfolio #177/#178/#179/#183/#230/#262: report bytes here first.
+ *
+ * Usage: node scripts/check-transfer-size.js [dir] [--strict-headroom]
+ *        [--manifest [<file>]]   (dir default: _site; --manifest with
+ *        no file prints the manifest to stdout, with a file compares)
  */
 "use strict";
 
@@ -146,7 +183,22 @@ const THRESHOLD_MEDIAN_BYTES = 408797; // 399.2 KiB
 const THRESHOLD_MAX_BYTES = 478001; //    466.8 KiB
 
 const BASEURL = "/interactive-courses/";
-const root = path.resolve(process.argv[2] || "_site");
+const argv = process.argv.slice(2);
+const STRICT_HEADROOM = argv.includes("--strict-headroom");
+const manifestIdx = argv.indexOf("--manifest");
+const manifestFile = (() => {
+  if (manifestIdx < 0) return null;
+  const next = argv[manifestIdx + 1];
+  if (!next || next.startsWith("--")) return null;
+  // Positional dir is the token that exists as a directory or is `_site`;
+  // anything else after --manifest is the manifest file.
+  if (next === "_site" || next === ".") return null;
+  try { if (fs.statSync(path.resolve(next)).isDirectory()) return null; } catch (e) {}
+  return next;
+})();
+const dirArg = argv.find((a) => !a.startsWith("--") && a !== manifestFile);
+const root = path.resolve(dirArg || "_site");
+const manifestOnly = manifestIdx >= 0 && !manifestFile;
 
 function walk(dir, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -202,6 +254,7 @@ const pages = walk(root, []);
 const sizes = []; // { bytes, rel }
 let stubs = 0;
 const missing = [];
+const assetPages = new Map(); // abs -> {bytes, rel, pages}
 
 for (const page of pages.sort()) {
   const html = fs.readFileSync(page, "utf8");
@@ -217,7 +270,11 @@ for (const page of pages.sort()) {
     if (!abs || seen.has(abs)) continue;
     seen.add(abs);
     if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
-      total += fs.statSync(abs).size;
+      const bytes = fs.statSync(abs).size;
+      total += bytes;
+      const rec = assetPages.get(abs) || { bytes, rel: path.relative(root, abs), pages: 0 };
+      rec.pages += 1;
+      assetPages.set(abs, rec);
     } else {
       missing.push(relPage + " -> " + ref);
     }
@@ -237,14 +294,58 @@ const p90 = sizes[Math.max(0, Math.ceil(0.9 * n) - 1)].bytes;
 const max = sizes[n - 1];
 const min = sizes[0];
 const kib = (b) => (b / 1024).toFixed(1) + " KiB";
+const log = manifestOnly ? (...a) => console.error(...a) : (...a) => console.log(...a);
 
-console.log("check-transfer-size: " + n + " content pages (" + stubs + " redirect stubs excluded) under " + root);
-console.log("  median " + kib(median) + "  (" + Math.round(median) + " B; threshold " + kib(THRESHOLD_MEDIAN_BYTES) + ")");
-console.log("  p90    " + kib(p90) + "  (" + p90 + " B)");
-console.log("  max    " + kib(max.bytes) + "  (" + max.bytes + " B; threshold " + kib(THRESHOLD_MAX_BYTES) + ")  " + max.file);
-console.log("  min    " + kib(min.bytes) + "  (" + min.bytes + " B)  " + min.file);
+log("check-transfer-size: " + n + " content pages (" + stubs + " redirect stubs excluded) under " + root);
+log("  median " + kib(median) + "  (" + Math.round(median) + " B; threshold " + kib(THRESHOLD_MEDIAN_BYTES) + ")");
+log("  p90    " + kib(p90) + "  (" + p90 + " B)");
+log("  max    " + kib(max.bytes) + "  (" + max.bytes + " B; threshold " + kib(THRESHOLD_MAX_BYTES) + ")  " + max.file);
+log("  min    " + kib(min.bytes) + "  (" + min.bytes + " B)  " + min.file);
+
+const medHead = THRESHOLD_MEDIAN_BYTES - median;
+const maxHead = THRESHOLD_MAX_BYTES - max.bytes;
+const medPct = (medHead / THRESHOLD_MEDIAN_BYTES) * 100;
+const maxPct = (maxHead / THRESHOLD_MAX_BYTES) * 100;
+log("  headroom median " + Math.round(medHead) + " B (" + medPct.toFixed(2) + "% of " + THRESHOLD_MEDIAN_BYTES + " B threshold)");
+log("  headroom max    " + maxHead + " B (" + maxPct.toFixed(2) + "% of " + THRESHOLD_MAX_BYTES + " B threshold)");
 
 let failed = false;
+const lowHead = [];
+if (medHead >= 0 && medPct < 5) lowHead.push("median " + Math.round(medHead) + " B (" + medPct.toFixed(2) + "%)");
+if (maxHead >= 0 && maxPct < 5) lowHead.push("max " + maxHead + " B (" + maxPct.toFixed(2) + "%)");
+if (lowHead.length > 0) {
+  const msg = "WARN: transfer budget headroom below 5% — " + lowHead.join("; ") + " (#232; --strict-headroom fails here)";
+  if (STRICT_HEADROOM) { failed = true; console.error("FAIL: " + msg); }
+  else console.error(msg);
+}
+
+if (manifestIdx >= 0) {
+  const assets = [...assetPages.values()].sort((a, b) => b.bytes - a.bytes || a.rel.localeCompare(b.rel));
+  if (manifestOnly) {
+    console.log("# per-feature size manifest (#232): <path> <bytes> B  # referenced by N pages");
+    for (const a of assets) console.log(a.rel + " " + a.bytes + " B  # referenced by " + a.pages + " pages");
+  } else if (manifestFile) {
+    let text;
+    try { text = fs.readFileSync(path.resolve(manifestFile), "utf8"); }
+    catch (e) { failed = true; console.error("FAIL: cannot read manifest " + manifestFile + ": " + e.message); text = ""; }
+    const want = new Map();
+    for (const line of text.split(/\r?\n/)) {
+      const t = line.split("#")[0].trim();
+      if (!t) continue;
+      const m = t.match(/^(\S+)\s+(\d+)\s*B$/);
+      if (!m) { failed = true; console.error("FAIL: unparseable manifest line: " + line.trim()); continue; }
+      want.set(m[1], Number(m[2]));
+    }
+    const have = new Map(assets.map((a) => [a.rel, a.bytes]));
+    for (const [rel, bytes] of have) {
+      if (!want.has(rel)) { failed = true; console.error("FAIL: unmanifested asset " + rel + " (" + bytes + " B) — cite its feature bytes in the manifest first (#232)"); }
+      else if (want.get(rel) !== bytes) { failed = true; console.error("FAIL: manifest size mismatch " + rel + ": manifest " + want.get(rel) + " B vs built " + bytes + " B (#232)"); }
+    }
+    for (const rel of want.keys()) if (!have.has(rel)) console.error("WARN: manifested asset no longer referenced: " + rel + " (#232 manifest)");
+    if (!failed) console.log("  manifest OK: " + want.size + " asset(s) match built sizes (" + manifestFile + ")");
+  }
+}
+
 if (missing.length > 0) {
   failed = true;
   console.error("FAIL: " + missing.length + " locally-referenced CSS/JS asset(s) not found in " + root + ":");
@@ -263,8 +364,8 @@ if (overMax.length > 0) {
 }
 
 if (failed) {
-  console.error("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
+  (manifestOnly ? console.error : console.error)("RESULT: FAIL — per-page transfer-size budget exceeded (see above)");
   process.exit(1);
 }
-console.log("RESULT: PASS — median and max within budget at a2161b0/#121 + #128/#153 baseline (408797 B / 478001 B)");
+(manifestOnly ? console.error : console.log)("RESULT: PASS — median and max within budget at a2161b0/#121 + #128/#153 baseline (408797 B / 478001 B)");
 process.exit(0);
