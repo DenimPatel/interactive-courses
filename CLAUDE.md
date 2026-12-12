@@ -200,6 +200,19 @@ is: **generic primitives go in the kit, domain-shaped code goes in the series fi
   own `QUIZ_QUESTIONS` inline next to the demo it tests. Progress is one versioned
   localStorage key (`guide:quiz:v1`), read/written defensively, driving a per-page
   "X/Y answered" badge — there is no cross-page rollup.
+- `reading-progress.js` (`window.ICReading`) — reader progress across parts. One versioned
+  localStorage key (`ic:reading:v1`): `{v:1,last,visited:{<permalink>:{ts,frac}}}` —
+  `v` is the number `1`, `last` is the last part's permalink or `null`, `ts` is ms epoch,
+  `frac` is 0..1 read fraction. Load is defensive: guarded `localStorage` access, corrupt
+  JSON / wrong `v` / non-object `visited` (or quota/blocked storage) load as the empty
+  `{v:1,last:null,visited:{}}` state, non-finite `ts`/`frac` become `0`, `frac` is clamped
+  0..1, and the page stays functional. It powers the continue-reading home card and the
+  reading-progress bar (visited tags, scroll restore). **Bump rule:** v1 bytes are never
+  reshaped in place — a future v2 ships under a new key (`ic:reading:v2`) or as an explicit
+  migration inside `load()` that reads v1 and rewrites it; old code must keep parsing v1
+  stores and new code must keep parsing un-migrated v1 stores. Hubs (`hub-progress.js`) are
+  read-only for both stores — they read `guide:quiz:v1` and `ic:reading:v1` for badges and
+  rollups and never write either. The `guide:quiz:v1` shape above is frozen likewise.
 
 **This is additive only.** The 26 multi-view-geometry and nonlinear-optimization pages keep
 their own inline `<style>` blocks and per-page scripts exactly as they are — don't migrate
