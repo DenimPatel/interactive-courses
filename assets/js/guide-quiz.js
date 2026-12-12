@@ -1,13 +1,5 @@
-/* ==========================================================================
-   guide-quiz.js — subject-neutral "check your understanding" engine for
-   guide-kit pages. Sits alongside guide-core.js/guide-math.js: the UI and
-   scoring logic here are identical across every series, only the per-page
-   QUIZ_QUESTIONS array (authored inline in each page's own {% raw %} block)
-   differs. Two question kinds: 'choice' (one correct option, revealed
-   instantly on click) and 'numeric' (a value within tolerance, checked on
-   submit). Progress is a single versioned localStorage blob, read/written
-   defensively since private-mode browsers can throw on access.
-   ========================================================================== */
+/* Guide kit — choice/numeric "check your understanding" quiz; per-page
+   QUIZ_QUESTIONS; `guide:quiz:v1` store, read/written defensively. */
 (function (global) {
   "use strict";
 
@@ -83,6 +75,8 @@
     return { correct: correct, answer: question.answer, unit: question.unit || '' };
   }
 
+  function pr(q){return el('p','g-quiz-resp','Answer: '+(q.kind==='numeric'?q.answer+(q.unit?' '+q.unit:''):q.options.filter(function(o){return o.correct})[0].label))}
+
   function el(tag, cls, html) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -131,6 +125,7 @@
     wrap.appendChild(opts);
     wrap.appendChild(feedback);
     wrap.appendChild(explain);
+    wrap.appendChild(pr(q));
 
     if (existing) {
       var res2 = scoreChoice(q, existing.picked);
@@ -190,6 +185,7 @@
     wrap.appendChild(row);
     wrap.appendChild(feedback);
     wrap.appendChild(explain);
+    wrap.appendChild(pr(q));
 
     if (existing) {
       if (existing.value != null) input.value = existing.value;
