@@ -138,6 +138,11 @@ run_check "check-search-index" node scripts/check-search-index.js _site
 # Node sandbox against reading-progress.js. No _site dependency.
 run_check "check-reading-progress" node scripts/check-reading-progress.js
 
+# Hub progress read-only guard (#189): hub-progress.js reads guide:quiz:v1 +
+# ic:reading:v1 defensively and never writes either store — Node sandbox
+# against seeded / corrupt / throwing storage. No _site dependency.
+run_check "check-hub-progress" node scripts/check-hub-progress.js
+
 # Per-page transfer-size budget (#97): html + unique local CSS/JS per page
 # against the median/max thresholds in check-transfer-size.js. Core step
 # (after the build, unconditional) — the #93 thresholds pass as re-baselined
