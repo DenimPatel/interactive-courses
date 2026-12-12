@@ -1046,6 +1046,20 @@
     return { px: px, py: py, colW: colW, padT: padT, plotH: plotH, maxTotal: maxTotal, padL: padL };
   }
 
+  // Stamp missing `.g-step h2` ids from heading text (TOC targets, #180).
+  function stampHeadingIds(sel) {
+    var root = typeof sel === 'string' ? document.querySelector(sel) : sel || document;
+    if (!root || !root.querySelectorAll) return 0;
+    var hs = root.querySelectorAll('.g-step h2'), i, h, s, b, n, done = 0;
+    for (i = 0; i < hs.length; i++) {
+      h = hs[i]; if (h.id) continue;
+      b = s = (h.textContent || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'step-' + (i + 1);
+      for (n = 2; document.getElementById(s); n++) s = b + '-' + n;
+      h.id = s; done++;
+    }
+    return done;
+  }
+
   global.Guide = {
     css: css, colors: colors, themeColors: themeColors, setupCanvas: setupCanvas, hitTest: hitTest,
     drawBars: drawBars, drawLines: drawLines, drawColumns: drawColumns, drawStacked: drawStacked, drawHeatmap: drawHeatmap,
@@ -1059,6 +1073,7 @@
     drawTraceTrack: drawTraceTrack, drawStackedColumns: drawStackedColumns,
     softmax: softmax, seededRandom: seededRandom, gaussianFrom: gaussianFrom,
     fmtBytes: fmtBytes, fmtNum: fmtNum, fmtPct: fmtPct, fmtMs: fmtMs,
-    loop: loop, bindSliders: bindSliders
+    loop: loop, bindSliders: bindSliders,
+    stampHeadingIds: stampHeadingIds
   };
 })(window);

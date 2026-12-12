@@ -78,6 +78,18 @@
  }
  var fill = document.getElementById('ic-progress-fill');
  var sr = document.getElementById('ic-progress-text');
+ var topBtn = document.getElementById('ic-top');
+ function showTop(){
+ if (topBtn) topBtn.hidden = !(window.scrollY > window.innerHeight);
+ }
+ if (topBtn) {
+ topBtn.addEventListener('click', function () {
+ var reduced = document.documentElement.getAttribute('data-pref-motion') === 'reduced' ||
+ window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ window.scrollTo({ top: 0, left: 0, behavior: reduced ? 'instant' : 'smooth' });
+ });
+ showTop();
+ }
  var part = null;
  var plink = document.querySelector('#series-nav-list a[aria-current="page"]');
  if (plink && plink.getAttribute('data-part-title')) part = plink.getAttribute('href');
@@ -95,6 +107,7 @@
  }
  function flush(){
  ticking = false;
+ showTop();
  var f = progress();
  if (fill) fill.style.width = Math.round(f * 100) + '%';
  if (!part) return;
@@ -105,7 +118,7 @@
  }
  }
  function onScroll(){
- if (!fill && !sr && !part) return;
+ if (!fill && !sr && !part && !topBtn) return;
  dirty = true;
  if (!ticking) { ticking = true; window.requestAnimationFrame(flush); }
  }
