@@ -17,7 +17,9 @@
 # a Jekyll build only if _site is absent or stale (any Jekyll input newer
 # than _site/index.html), check-inline-scripts against _site,
 # check-search-index against _site (built index urls = _data permalinks,
-# #237), check-transfer-size against _site, check-mobile-overflow (real browser,
+# #237), check-reading-progress (#239: ic:reading:v1 store shape /
+# defensive load — Node sandbox, no _site dependency), check-transfer-size
+# against _site, check-mobile-overflow (real browser,
 # 390px viewport — a core step since #96, unlike the opt-in smoke test
 # below), check-stylesheet-order,
 # check-no-external-links, check-no-math-random, check-no-raw-hex,
@@ -130,6 +132,11 @@ run_check "check-inline-scripts" node scripts/check-inline-scripts.js _site
 # equal the _data/series permalinks (parts+appendix, hubs excluded) — a
 # stale _site after a _data edit serves dead/missing search results.
 run_check "check-search-index" node scripts/check-search-index.js _site
+
+# Reading-progress store guard (#239): ic:reading:v1 v1 shape + defensive
+# load (corrupt/missing/quota-throw → empty, never a crash) exercised in a
+# Node sandbox against reading-progress.js. No _site dependency.
+run_check "check-reading-progress" node scripts/check-reading-progress.js
 
 # Per-page transfer-size budget (#97): html + unique local CSS/JS per page
 # against the median/max thresholds in check-transfer-size.js. Core step
