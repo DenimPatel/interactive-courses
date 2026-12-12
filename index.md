@@ -25,6 +25,11 @@ description: Hand-written interactive guides to AI, vision and math — LLM trai
   </div>
 </section>
 
+<section class="section ic-recent" id="ic-recent" hidden>
+  <h2 class="section-title">Recently read</h2>
+  <div class="card-grid ic-recent-grid"></div>
+</section>
+
 <section style="padding: 32px 0 40px;">
   <div class="stats"></div>
   <p class="stats-row">

@@ -3,7 +3,8 @@
    never per-event), restores frac*maxScroll on revisit unless #fragment wins, sets
    history.scrollRestoration='manual', drives the nav bar + sr "x% through this part".
    frac=scrollY/(docH-vpH) clamped 0..1; range<=0 at top=0 else 1, never restores.
-   Parts only (ribbon aria-current); hubs/home/404 never set last. Storage guarded. */
+   Parts only (ribbon aria-current); hubs/home/404 never set last. Storage guarded.
+   #190 (read-only): top-3 visited by ts cloned from title bank. */
 (function (window, document) {
  'use strict';
  var KEY = 'ic:reading:v1';
@@ -66,7 +67,7 @@
  }
  }
  }
- var cards = document.querySelectorAll('.card-grid a[data-permalink]');
+  var cards = document.querySelectorAll('.card-grid a[data-permalink]');
  if (cards.length) {
  var st = load();
  cards.forEach(function (a) {
@@ -75,6 +76,20 @@
  tag.className = 'card-visited-tag'; tag.textContent = 'Visited';
  a.appendChild(tag);
  });
+ }
+ var recent = document.getElementById('ic-recent');
+ if (recent) {
+ var grid = recent.querySelector('.ic-recent-grid');
+ if (grid) {
+ var vis = load().visited;
+ var keys = Object.keys(vis).sort(function (a, b) { return vis[b].ts - vis[a].ts; });
+ for (var i = 0; i < keys.length && grid.children.length < 3; i++) {
+ var src = document.querySelector('#ic-part-titles [data-permalink="' + keys[i].replace(/"/g, '') + '"]');
+ if (!src) continue;
+ grid.appendChild(src.cloneNode(true));
+ }
+ if (grid.children.length) recent.hidden = false;
+ }
  }
  var fill = document.getElementById('ic-progress-fill');
  var sr = document.getElementById('ic-progress-text');
