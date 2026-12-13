@@ -1,6 +1,6 @@
 ---
 layout: series-hub
-title: Multi-View Geometry, Interactively
+title: "Multi-View Geometry, Interactively — Series Hub"
 section: vision
 series: multi_view_geometry
 permalink: /vision/multi-view-geometry/

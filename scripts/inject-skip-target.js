@@ -73,7 +73,7 @@ if (CHECK_ONLY) {
   console.log("PASS: every content page has id=\"main\"");
 } else {
   for (const c of changed) fs.writeFileSync(c.file, c.out);
-  console.log("Added id=\"main\" to " + changed.length + " built page(s).");
+  console.log("Added id=\"main\" to " + changed.length + " source page(s).");
   const byReason = {};
   for (const [f, r] of skipped) byReason[r] = (byReason[r] || 0) + 1;
   for (const r in byReason) console.log("  skipped " + byReason[r] + ": " + r);

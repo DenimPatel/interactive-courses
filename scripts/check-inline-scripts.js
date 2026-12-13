@@ -9,8 +9,9 @@
  * says so: the page just comes up unthemed. This check is the only thing that
  * notices.
  *
- * `vm.Script` with no filename uses script (browser) semantics, not CJS, so a
- * top-level return throws here exactly as it does in the browser.
+ * `vm.Script` uses script (browser) semantics, not CJS — the `filename`
+ * option passed below (`page + "#inline-" + index`) is only an error label —
+ * so a top-level return throws here exactly as it does in the browser.
  *
  * Usage: node scripts/check-inline-scripts.js [dir]   (default: _site)
  */

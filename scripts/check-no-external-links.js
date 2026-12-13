@@ -18,7 +18,8 @@
  * WHAT IS DELIBERATELY NOT FLAGGED. Links to other people's work. A guide
  * citing an arXiv paper, a GitHub repository that is not this author's, or a
  * vendor doc is doing its job. Only this author's other site is excluded, and
- * only by exact host+path prefix.
+ * only by substring: any scanned line containing the forbidden host+path
+ * string anywhere is flagged (no scheme or host-boundary anchoring).
  *
  * Usage: node scripts/check-no-external-links.js [--fix-list]
  */
@@ -68,9 +69,9 @@ for (const file of files) {
     for (const bad of FORBIDDEN) {
       if (!line.includes(bad)) continue;
       const rec = { file, line: i + 1, url: bad, text: line.trim().slice(0, 120) };
-      // Skip the ones inside `https://denimpatel.github.io/AI-site` style
-      // near-misses and anything that is a bare mention without a link scheme
-      // being plausible; the substring test is exact enough here.
+      // No near-miss carve-out: includes() also matches e.g. `.../AI-site`,
+      // and bare mentions without a scheme count too — only the file-level
+      // MAY_MENTION exemption above routes hits to docHits instead of failing.
       (MAY_MENTION.has(file) ? docHits : hits).push(rec);
     }
   });

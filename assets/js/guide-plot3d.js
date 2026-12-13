@@ -10,7 +10,14 @@
  *
  * Keyboard (#99, #121): Plotly has no arrow orbit, so makeFocusable()
  * gives .g-plot3d divs tabindex/role/aria-label; arrows orbit the eye
- * via Plotly.relayout (drag parity, polar clamped). focusable===false opts out. */
+ * via Plotly.relayout (drag parity, polar clamped). focusable===false opts out.
+ *
+ * Loading skeleton (#230): a .g-plot3d div shows "Loading 3D scene…" (aria-busy)
+ * from helper load until its first Plotly paint, then clears; first-paint only,
+ * later reacts never re-show it. If Plotly never paints (CDN blocked/slow), a
+ * 10s timer swaps in a failure message instead of an infinite skeleton. Pages
+ * that call Plotly.react/newPlot directly clear via a MutationObserver on the
+ * div; bindScene additionally clears on the returned promise. Nothing throws. */
 (function (global) {
   "use strict";
 
@@ -186,11 +193,54 @@
   function focusExistingPlots() {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
     var divs = document.querySelectorAll('.g-plot3d');
-    for (var i = 0; i < divs.length; i++) makeFocusable(divs[i]);
+    for (var i = 0; i < divs.length; i++) {
+      makeFocusable(divs[i]);
+      markLoading(divs[i]);
+    }
   }
   if (typeof document !== 'undefined') {
-    if (document.readyState !== 'loading') focusExistingPlots();
-    else document.addEventListener('DOMContentLoaded', focusExistingPlots, false);
+    // Mark now, before the helper returns: .g-plot3d divs above the
+    // <script> are already parsed when it runs, so the skeleton appears
+    // during the (possibly delayed) Plotly fetch instead of after it.
+    // DOMContentLoaded catches any divs parsed from here on.
+    focusExistingPlots();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', focusExistingPlots, false);
+  }
+
+  // ---------- loading skeleton (#230) ----------
+  // Static (no pulse animation) by design: nothing to gate under reduced-motion.
+  // First paint only: __gs flips false once cleared, so later reacts never
+  // re-show it. Pages calling Plotly directly clear via the poll below.
+  function markLoading(div) {
+    if (!div || div.__gs !== undefined) return;
+    div.__gs = false;
+    try {
+      div.setAttribute('aria-busy', 'true');
+      div.classList.add('is-loading');
+      var s = document.createElement('span');
+      s.className = 'g-plot3d-loading';
+      s.textContent = 'Loading 3D scene\u2026';
+      div.appendChild(s);
+      div.__gs = s;
+      div.__gt = setTimeout(function () { failLoading(div); }, 10000);
+      (function p() {
+        if (div.__gs !== s) return;
+        if (div.querySelector('svg,canvas')) clearLoading(div);
+        else div.__gp = setTimeout(p, 250);
+      })();
+    } catch (e) {}
+  }
+  function clearLoading(div) {
+    clearTimeout(div.__gt); clearTimeout(div.__gp);
+    var s = div.__gs;
+    if (s && s.parentNode) s.parentNode.removeChild(s);
+    div.__gs = false;
+    try { div.removeAttribute('aria-busy'); div.classList.remove('is-loading'); } catch (e) {}
+  }
+  function failLoading(div) {
+    var s = div.__gs;
+    if (s && s.parentNode) s.textContent = '3D scene failed to load \u2014 check connection and reload';
+    try { div.setAttribute('aria-busy', 'false'); div.classList.remove('is-loading'); } catch (e) {}
   }
 
   // Repaint a Plotly scene when the theme or the reader's preferences change.
@@ -216,9 +266,16 @@
     if (!div || typeof getTraces !== 'function' || typeof getLayout !== 'function') return function () {};
     function repaint() {
       var P = global.Plotly;
+      markLoading(div);
       if (!P) return;
-      if (typeof P.react === 'function') P.react(div, getTraces(), getLayout(), opts.plotly || {});
-      else if (typeof P.newPlot === 'function') P.newPlot(div, getTraces(), getLayout(), opts.plotly || {});
+      try {
+        var r = null;
+        if (typeof P.react === 'function') r = P.react(div, getTraces(), getLayout(), opts.plotly || {});
+        else if (typeof P.newPlot === 'function') r = P.newPlot(div, getTraces(), getLayout(), opts.plotly || {});
+        if (r && typeof r.then === 'function') r.then(function () { clearLoading(div); },
+          function () { failLoading(div); });
+        else clearLoading(div);
+      } catch (e) { failLoading(div); }
       makeFocusable(div, opts);
     }
     if (global.Guide && global.Guide.onTheme) return global.Guide.onTheme(repaint);

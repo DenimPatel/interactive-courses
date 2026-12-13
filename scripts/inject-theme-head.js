@@ -10,14 +10,15 @@
  * against no variables — which does not look broken, it looks like a page that
  * lost its theme.
  *
- * This adds exactly three things to each, and nothing else:
+ * This adds exactly four things to each, and nothing else:
  *   1. the no-flash boot script and the two theme-color metas, BEFORE the first
  *      stylesheet link (after the link is too late — the browser has already
  *      decided what the first frame is);
  *   2. the token layer and the chrome stylesheet, AFTER the page's own
  *      stylesheets, so a page can still override a token and the chrome still
  *      wins over the general nav rules in styles.css;
- *   3. id="main" on <main>, which is the skip link's target.
+ *   3. id="main" on <main>, which is the skip link's target; and
+ *   4. the theme-tokens.js bridge script (also in BOOT, but guarded separately as step 4).
  *
  * Idempotent: running it twice changes nothing the second time.
  *
