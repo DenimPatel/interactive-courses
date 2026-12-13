@@ -354,6 +354,37 @@ selectors with per-page values (`.mvg-plot3d` height varies across pages), and o
 subset of rules are byte-identical. Extracting them to a shared stylesheet reorders the
 cascade for a small payoff — this was considered and rejected.
 
+### Degradation truth table (probed #258)
+
+Playwright (Chromium) against the built site, 2026-12: no-JS =
+`javaScriptEnabled:false` context; CDN-blocked = abort every
+`cdn.jsdelivr.net` request; storage-blocked = `window.localStorage`
+getter throws (`addInitScript`). Surfaces: `math/linear-algebra/vectors`
+(prose/canvas/quiz/print), `…/transformations` and `…/rotations`
+(canvas/Plotly), `ai/llm-training/tokens` (quiz), `/search/`.
+Verdicts: **works** = usable as-is; **degraded** = usable with the stated
+loss; **broken** = inert or blank.
+
+| Surface | No JS | CDN blocked | Storage blocked |
+| --- | --- | --- | --- |
+| Prose | degraded — headings/text/layout intact; math shows raw `$$…$$` | degraded — same raw `$$…$$`; only resource-load console errors, no page errors on probed pages | works |
+| Canvas demos | broken — canvases blank (vectors 4/4 uniform pixels), empty demo boxes remain | works — kit canvases paint (vectors 4/4 non-uniform) | works |
+| Plotly demos | broken — plot divs empty (380px, no SVG) | degraded — kit scenes show “Loading 3D scene…”, then swap to the failure message after 10s (see #230/#231) | works |
+| Quiz | broken — `#quiz-root` empty; static “0/4 answered” badge, no inputs/buttons | works — questions render; a click advances the badge | degraded — questions, marking and feedback work in-session; badge stays “0/4” (nothing can persist) |
+| Search (`/search/`) | degraded — input inert; the full grouped listing (281 parts) is the page (#177) | works — typing “eigen” filters to matching parts | works |
+| Settings | unreachable by design — toggles stay hidden until JS adds `.ic-js` (`preferences.js` init gate); OS colour-scheme fallback still applies | works — panel opens | works — panel opens on defaults |
+| Print (vectors) | degraded — CSS alone hides nav/skip link and avoids splitting `.g-step`, but quiz prints empty (badge only) and math is raw `$$…$$` | degraded — chrome hidden, quiz answers revealed by the print rules, but math is raw `$$…$$` | works — chrome hidden, answers revealed, KaTeX renders |
+
+Notes, probed only: the probed kit page ships a static `<main id="main">`;
+`preferences.js` stamps that id onto legacy pages at runtime
+(`initSkipTarget`), so those pages’ skip link needs JS. Storage-blocked
+captured zero page/console errors on probed pages (quiz/reading/prefs
+access is defensive), and CDN-blocked captured only `ERR_FAILED`
+resource errors. Accepted degradations, not new bugs: raw `$$…$$` when
+KaTeX is absent, and settings being unreachable without JS. Broken cells
+above name their follow-ups on #258 (no-JS quiz/demo fallbacks to file;
+CDN Plotly skeleton tracked by #230/#231).
+
 ## Adding new content
 
 Use the scaffolding scripts rather than copy-pasting an existing page — each writes from a
