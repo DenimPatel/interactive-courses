@@ -1,6 +1,6 @@
 ---
 layout: series-hub
-title: Nonlinear Optimization, Interactively
+title: "Nonlinear Optimization, Interactively — Series Hub"
 section: vision
 series: nonlinear_optimization
 permalink: /vision/nonlinear-optimization/
