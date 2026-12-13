@@ -649,9 +649,11 @@
 
   function setMatrix(el, A, opts) { if (el) el.innerHTML = matrixHTML(A, opts); }
 
+  // Cell names: opts.label prefix + "row R column C" (1-indexed; data-r/c 0-indexed), else "Row R column C".
   function matrixInput(el, A, onChange, opts) {
     opts = opts || {};
     if (!el) return null;
+    var pfx = opts.label ? String(opts.label) + ' ' : '';
     function build() {
       var m = A.length, n = A[0].length;
       var grid = document.createElement('span');
@@ -663,6 +665,7 @@
         inp.value = fmtVal(A[i][j], opts.digits == null ? 2 : opts.digits);
         inp.dataset.r = i; inp.dataset.c = j;
         inp.className = 'g-matrix-input-cell';
+        inp.setAttribute('aria-label', pfx ? pfx + 'row ' + (i + 1) + ' column ' + (j + 1) : 'Row ' + (i + 1) + ' column ' + (j + 1));
         inp.addEventListener('input', function () {
           var r = +this.dataset.r, c = +this.dataset.c;
           var v = parseFloat(this.value); if (isNaN(v)) return;
