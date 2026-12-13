@@ -54,8 +54,10 @@ bundle exec htmlproofer _site --disable-external --swap-urls '^/interactive-cour
 ruby scripts/lint-content.rb
 
 # browser smoke test: loads built pages from _site in a real browser, fails on
-# console/page errors and blank canvases. Local dev aid, NOT in CI. Pass a path prefix
-# to scope it. (check-mobile-overflow.js is NOT opt-in like this: it is a core
+# console/page errors and blank canvases. Full sweep local-only (`--smoke`;
+# no prefix = every page); CI smoke-canary (#98) runs 16 enumerated prefixes,
+# SMOKE_CDN_OK unset so CDN failures fail it by design. Pass a prefix to scope it.
+# (check-mobile-overflow.js is NOT opt-in like this: it is a core
 # check-all.sh step — and runs in CI — since #96, failing on any page whose
 # document scrollWidth exceeds 390px at a 390px viewport.)
 node scripts/smoke-guides.js
