@@ -45,6 +45,24 @@
  * Exit 0 when every question declares kind 'choice' or 'numeric' and every
  * choice question has exactly one correct option; exit 1 otherwise, listing
  * file:line and question id for each offence.
+ *
+ * Advisory plug-in-numeric counter (#225, warn-only, never fails).
+ * Criterion: a numeric prompt is counted "plug-in-only" when it names no
+ * demo state. Heuristic: the prompt (lowercased) contains none of the
+ * demo-state markers demo, slider, preset, default, readout, currently,
+ * shown, chart. Markers were chosen from a full scan of the 368 evaluated
+ * numeric prompts tree-wide: demo-tied prompts cluster on series with
+ * demo-anchored quizzes (linear-algebra, calculus-in-motion), while
+ * probability-in-action and statistics prompts are overwhelmingly
+ * marker-free (textbook plug-ins). Limits: a demo-tied prompt phrased
+ * without a marker word ("the sweep at n=4 …") is a false positive; a
+ * marker appearing incidentally ("the default distribution" of a
+ * textbook quantity) is a false negative. Only numeric-kind questions are
+ * counted — conceptual prompts are overwhelmingly choice-kind and are
+ * excluded naturally. Counts are per series directory
+ * (<section>/<series>/), where the series is the first two path
+ * components of the file relative to the scan root. This section never
+ * affects the exit code; it rides along on the existing check-all step.
  */
 "use strict";
 
@@ -164,6 +182,23 @@ let quizFiles = 0;
 let choiceChecked = 0;
 let numericChecked = 0;
 
+// Advisory (#225): per-series plug-in-numeric counts. A numeric prompt is
+// "plug-in-only" when it contains none of the demo-state markers below.
+const DEMO_MARKERS = ["demo", "slider", "preset", "default", "readout", "currently", "shown", "chart"];
+const pluginBySeries = new Map(); // series -> { numeric, plugin }
+function seriesOf(display) {
+  const parts = display.split(/[\\/]/).filter(Boolean);
+  return parts.length >= 2 ? parts[0] + "/" + parts[1] : parts[0] || "(root)";
+}
+function countNumeric(display, prompt) {
+  const series = seriesOf(display);
+  let entry = pluginBySeries.get(series);
+  if (!entry) { entry = { numeric: 0, plugin: 0 }; pluginBySeries.set(series, entry); }
+  entry.numeric += 1;
+  const text = String(prompt == null ? "" : prompt).toLowerCase();
+  if (!DEMO_MARKERS.some((m) => text.includes(m))) entry.plugin += 1;
+}
+
 for (const file of files) {
   const src = fs.readFileSync(file, "utf8");
   const display = path.relative(root, file);
@@ -210,7 +245,7 @@ for (const file of files) {
         });
         return;
       }
-      if (q.kind === "numeric") { numericChecked += 1; return; }
+      if (q.kind === "numeric") { numericChecked += 1; countNumeric(display, q.prompt); return; }
       choiceChecked += 1;
       const options = Array.isArray(q.options) ? q.options : [];
       // Truthiness mirrors scoreChoice in guide-quiz.js, which is what
@@ -271,3 +306,17 @@ console.log(
   "PASS: every choice question has exactly one correct option and every kind is 'choice' or 'numeric'" +
   " (" + choiceChecked + " choice, " + numericChecked + " numeric across " + quizFiles + " file(s) with QUIZ_QUESTIONS)"
 );
+
+function printAdvisory() {
+  let totalNumeric = 0;
+  let totalPlugin = 0;
+  const rows = Array.from(pluginBySeries.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [, e] of rows) { totalNumeric += e.numeric; totalPlugin += e.plugin; }
+  console.log("\nADVISORY (#225, warn-only, never fails): plug-in-only numeric questions by series");
+  console.log("  heuristic: numeric prompt contains none of demo-state markers [" + DEMO_MARKERS.join(", ") + "]");
+  for (const [series, e] of rows) {
+    console.log("  " + series + "  plug-in " + e.plugin + "/" + e.numeric + " numeric");
+  }
+  console.log("  TOTAL  plug-in " + totalPlugin + "/" + totalNumeric + " numeric");
+}
+printAdvisory();
