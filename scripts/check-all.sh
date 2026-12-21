@@ -27,7 +27,7 @@
 # 390px viewport — a core step since #96, unlike the opt-in smoke test
 # below), check-stylesheet-order,
 # check-no-external-links, check-no-math-random, check-no-raw-hex,
-# check-quiz-correct, inject-skip-target --check, inject-theme-head
+# check-quiz-correct, check-math-delimiters, inject-skip-target --check, inject-theme-head
 # --check, and — only behind --smoke — smoke-guides. No check is skipped,
 # every constituent runs exactly as documented in CLAUDE.md/README.md.
 #
@@ -186,6 +186,7 @@ run_check "check-no-external-links" node scripts/check-no-external-links.js
 run_check "check-no-math-random" node scripts/check-no-math-random.js
 run_check "check-no-raw-hex" node scripts/check-no-raw-hex.js
 run_check "check-quiz-correct" node scripts/check-quiz-correct.js
+run_check "check-math-delimiters" node scripts/check-math-delimiters.js
 run_check "inject-skip-target --check" node scripts/inject-skip-target.js --check
 run_check "inject-theme-head --check" node scripts/inject-theme-head.js --check
 
